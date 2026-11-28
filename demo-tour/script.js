@@ -67,9 +67,11 @@ function obtenerEstadoActualConfiguracion() {
     };
 }
 
-// ENDPOINTS DE LA API (SheetDB)
-const API_BLOQUEOS = 'https://sheetdb.io/api/v1/2s1p744rscfly?sheet=bloqueos'; 
-const API_CATALOGO = 'https://sheetdb.io/api/v1/2s1p744rscfly?sheet=catalogo_tours'; 
+// ENDPOINTS DE LA API (Google Apps Script)
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
+
+const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
+const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`;
 
 const posicionesCarrusel = { cenotes: 0, chichen: 0, coloradas: 0, uxmal: 0, celestun: 0, campeche: 0 }; 
 const intervalosCarrusel = { cenotes: null, chichen: null, coloradas: null, uxmal: null, celestun: null, campeche: null }; 
