@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Sistema Multi-Idioma Completo (ES / EN / FR) + Google Sheets + Persistencia + Skeleton
+ * Versión Estable - 100% Parametrizable desde Google Sheets (Tours, Textos Web y Quiénes Somos en ES/EN/FR)
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -12,8 +12,8 @@ let idiomaActual = "es";
 
 let modalidadActiva = 'single';
 let singleTourSeleccionado = "";
-let singleComplementoIndex = 0; // Guardamos por índice para mantener la selección al cambiar de idioma
-let circuitoEstado = []; // [{ tour: 'chichen', complementoIdx: 0 }, ...]
+let singleComplementoIndex = 0; 
+let circuitoEstado = []; 
 let pasoActual = 1; 
 let elementoEnfocarTrasAlerta = null; 
 let ocasionEspecialSeleccionada = "Cumpleaños"; 
@@ -25,7 +25,7 @@ let catalogoToursDinamico = {};
 
 const STORAGE_KEY = 'viaha_cotizador_estado_v2';
 
-// CONTENIDO CONFIGURABLE DE QUIÉNES SOMOS (ES / EN / FR - Sobrescribible desde Google Sheets 'config_quienes_somos')
+// CONTENIDO DE RESPALDO DE QUIÉNES SOMOS (Sobrescribible desde Google Sheets 'config_quienes_somos')
 let contenidoQuienesSomos = {
     es: {
         titulo: "🌿 Quiénes Somos",
@@ -88,7 +88,7 @@ let contenidoQuienesSomos = {
 
 let posicionCarruselQuienes = 0;
 
-// DICCIONARIO TRILINGÜE COMPLETO (ES / EN / FR)
+// DICCIONARIO TRILINGÜE DE RESPALDO (Se actualiza dinámicamente con la pestaña 'textos_web' de Sheets)
 const traducciones = { 
     es: { 
         hero_badge: "✨ Sumérgete al Mayab",
@@ -133,7 +133,6 @@ const traducciones = {
         total_estimado: "Total Estimado (Servicio Privado):",
         btn_reservar: "Reservar por WhatsApp",
         footer_redes: "⭐ VISITA NUESTRAS REDES SOCIALES",
-        // Dinámicos JS
         comp_titulo_personaliza: "📍 Personaliza tu Ruta (Elige 1)",
         comp_titulo_contempla: "✨ Este tour contempla:",
         comp_ruta_completa: "📋 Ruta Integrada Completa",
@@ -166,7 +165,6 @@ const traducciones = {
         res_no_inc_2_single: "Alimentos no especificados.",
         res_no_inc_2_circ: "Hospedaje y alimentos no especificados.",
         ahorro_badge: "🎉 ¡Ahorras ${monto} MXN ({pct}% dto. grupo)!",
-        // Alertas y Modal Agenda
         btn_entendido: "Entendido",
         alert_titulo_nombre: "Falta tu nombre",
         alert_nombre: "Por favor, ingresa tu nombre completo para personalizar tu cotización.",
@@ -188,7 +186,6 @@ const traducciones = {
         agenda_h2: "Tarde (2:00 PM - 5:00 PM)",
         agenda_h3: "Sabatino (10:00 AM - 1:00 PM)",
         agenda_btn: "Confirmar e ir a WhatsApp ↗",
-        // WhatsApp
         wa_single: "¡Hola! Me interesa reservar un *TOUR PRIVADO DE 1 DÍA* con *VÍA HA' MÉXICO*:\n\n👤 *Nombre:* {nombre}\n🌴 *Destino:* {tour}\n📍 *Ruta seleccionada:* {ruta}\n🗣️ *Idioma del guía:* {idioma}\n📅 *Fecha del recorrido:* {fecha}\n👥 *Grupo:* {adultos} Adultos, {ninos} Niños{ocasion}\n💵 *Inversión por persona:* {pax}\n💰 *Total estimado:* {total}\n\n¿Tienen disponibilidad para esta fecha?",
         wa_circ_intro: "¡Hola! Me interesa cotizar un *CIRCUITO PRIVADO MULTIDÍAS* con *VÍA HA' MÉXICO*:\n\n👤 *Nombre:* {nombre}\n🗣️ *Idioma del guía:* {idioma}\n📅 *Período del circuito:* {fecha}\n👥 *Grupo:* {adultos} Adultos, {ninos} Niños{ocasion}\n\n🗺️ *ITINERARIO PLANIFICADO ({dias} DÍAS):*",
         wa_circ_dia: "\n\n☀️ *DÍA {num}:* {tour}\n   📍 Ruta: {ruta}\n   💲 Subtotal día: ${sub} MXN",
@@ -238,7 +235,6 @@ const traducciones = {
         total_estimado: "Estimated Total (Private Service):",
         btn_reservar: "Book via WhatsApp",
         footer_redes: "⭐ FOLLOW US ON SOCIAL MEDIA",
-        // Dinámicos JS
         comp_titulo_personaliza: "📍 Customize Your Route (Choose 1)",
         comp_titulo_contempla: "✨ This tour includes:",
         comp_ruta_completa: "📋 Full Integrated Route",
@@ -271,7 +267,6 @@ const traducciones = {
         res_no_inc_2_single: "Unspecified meals.",
         res_no_inc_2_circ: "Accommodation and unspecified meals.",
         ahorro_badge: "🎉 You save ${monto} MXN ({pct}% group discount)!",
-        // Alertas y Modal Agenda
         btn_entendido: "Got it",
         alert_titulo_nombre: "Name required",
         alert_nombre: "Please enter your full name to personalize your quote.",
@@ -293,7 +288,6 @@ const traducciones = {
         agenda_h2: "Afternoon (2:00 PM - 5:00 PM)",
         agenda_h3: "Saturday (10:00 AM - 1:00 PM)",
         agenda_btn: "Confirm & go to WhatsApp ↗",
-        // WhatsApp
         wa_single: "Hello! I would like to book a *PRIVATE 1-DAY TOUR* with *VÍA HA' MÉXICO*:\n\n👤 *Name:* {nombre}\n🌴 *Destination:* {tour}\n📍 *Selected route:* {ruta}\n🗣️ *Guide language:* {idioma}\n📅 *Tour date:* {fecha}\n👥 *Group:* {adultos} Adults, {ninos} Children{ocasion}\n💵 *Per person:* {pax}\n💰 *Estimated total:* {total}\n\nDo you have availability for this date?",
         wa_circ_intro: "Hello! I would like to quote a *MULTI-DAY PRIVATE CIRCUIT* with *VÍA HA' MÉXICO*:\n\n👤 *Name:* {nombre}\n🗣️ *Guide language:* {idioma}\n📅 *Circuit period:* {fecha}\n👥 *Group:* {adultos} Adults, {ninos} Children{ocasion}\n\n🗺️ *PLANNED ITINERARY ({dias} DAYS):*",
         wa_circ_dia: "\n\n☀️ *DAY {num}:* {tour}\n   📍 Route: {ruta}\n   💲 Day subtotal: ${sub} MXN",
@@ -343,7 +337,6 @@ const traducciones = {
         total_estimado: "Total Estimé (Service Privé) :",
         btn_reservar: "Réserver sur WhatsApp",
         footer_redes: "⭐ SUIVEZ-NOUS SUR LES RÉSEAUX SOCIAUX",
-        // Dinámicos JS
         comp_titulo_personaliza: "📍 Personnalisez votre Itinéraire (Choix 1)",
         comp_titulo_contempla: "✨ Cette excursion comprend :",
         comp_ruta_completa: "📋 Itinéraire Complet Intégré",
@@ -376,7 +369,6 @@ const traducciones = {
         res_no_inc_2_single: "Repas non spécifiés.",
         res_no_inc_2_circ: "Hébergement et repas non spécifiés.",
         ahorro_badge: "🎉 Vous économisez ${monto} MXN ({pct}% remise groupe) !",
-        // Alertas y Modal Agenda
         btn_entendido: "Compris",
         alert_titulo_nombre: "Nom requis",
         alert_nombre: "Veuillez saisir votre nom complet pour personnaliser votre devis.",
@@ -398,7 +390,6 @@ const traducciones = {
         agenda_h2: "Après-midi (14h00 - 17h00)",
         agenda_h3: "Samedi (10h00 - 13h00)",
         agenda_btn: "Confirmer et aller sur WhatsApp ↗",
-        // WhatsApp
         wa_single: "Bonjour ! Je souhaite réserver une *EXCURSION PRIVÉE D'UN JOUR* avec *VÍA HA' MÉXICO* :\n\n👤 *Nom :* {nombre}\n🌴 *Destination :* {tour}\n📍 *Itinéraire choisi :* {ruta}\n🗣️ *Langue du guide :* {idioma}\n📅 *Date de l'excursion :* {fecha}\n👥 *Groupe :* {adultos} Adultes, {ninos} Enfants{ocasion}\n💵 *Tarif par personne :* {pax}\n💰 *Total estimé :* {total}\n\nAvez-vous des disponibilités pour cette date ?",
         wa_circ_intro: "Bonjour ! Je souhaite un devis pour un *CIRCUIT PRIVÉ MULTI-JOURS* avec *VÍA HA' MÉXICO* :\n\n👤 *Nom :* {nombre}\n🗣️ *Langue du guide :* {idioma}\n📅 *Période du circuit :* {fecha}\n👥 *Groupe :* {adultos} Adultes, {ninos} Enfants{ocasion}\n\n🗺️ *ITINÉRAIRE PRÉVU ({dias} JOURS) :*",
         wa_circ_dia: "\n\n☀️ *JOUR {num} :* {tour}\n   📍 Itinéraire : {ruta}\n   💲 Sous-total jour : ${sub} MXN",
@@ -412,7 +403,6 @@ function t(key) {
     return dic[key] || traducciones.es[key] || "";
 }
 
-// Helpers para obtener textos del catálogo según el idioma activo (con fallback a español)
 function getTourNombre(idTour) {
     const item = catalogoToursDinamico[idTour];
     if (!item) return idTour;
@@ -748,6 +738,7 @@ const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNXsaEpkhCQbpA
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 const API_QUIENES = `${APPS_SCRIPT_URL}?sheet=config_quienes_somos`;
+const API_TEXTOS = `${APPS_SCRIPT_URL}?sheet=textos_web`;
 
 const posicionesCarrusel = { cenotes: 0, chichen: 0, coloradas: 0, uxmal: 0, celestun: 0, campeche: 0 }; 
 const intervalosCarrusel = { cenotes: null, chichen: null, coloradas: null, uxmal: null, celestun: null, campeche: null }; 
@@ -891,13 +882,33 @@ async function inicializarSistema() {
           await Promise.all([
               cargarBloqueos(),
               descargarYProcesarCatalogo(),
-              cargarConfigQuienesSomos()
+              cargarConfigQuienesSomos(),
+              cargarTextosWebDinamicos()
           ]);
           restaurarEstadoPrevio();
       } catch (error) {  
           console.error("❌ Error Crítico en inicialización:", error.message);  
       }  
 }  
+
+async function cargarTextosWebDinamicos() {
+    try {
+        const res = await fetch(API_TEXTOS);
+        if (!res.ok) return;
+        const filas = await res.json();
+        if (!Array.isArray(filas) || filas.length === 0) return;
+
+        filas.forEach(fila => {
+            const clave = fila.clave ? fila.clave.trim() : "";
+            if (!clave) return;
+            if (fila.es && fila.es.trim() !== "") traducciones.es[clave] = fila.es.trim();
+            if (fila.en && fila.en.trim() !== "") traducciones.en[clave] = fila.en.trim();
+            if (fila.fr && fila.fr.trim() !== "") traducciones.fr[clave] = fila.fr.trim();
+        });
+    } catch (e) {
+        // Si la pestaña textos_web aún no existe en Sheets, conserva el diccionario integrado
+    }
+}
 
 async function cargarConfigQuienesSomos() {
     try {
@@ -915,12 +926,29 @@ async function cargarConfigQuienesSomos() {
             contenidoQuienesSomos[lang].tipoMedia = tipoMedia;
             contenidoQuienesSomos[lang].videoUrl = videoUrl;
             contenidoQuienesSomos[lang].fotos = fotosArr;
+            if (cfg[`titulo_${lang}`] && cfg[`titulo_${lang}`].trim()) {
+                contenidoQuienesSomos[lang].titulo = cfg[`titulo_${lang}`].trim();
+            }
             if (cfg[`parrafo1_${lang}`] && cfg[`parrafo1_${lang}`].trim()) {
                 contenidoQuienesSomos[lang].parrafo1 = cfg[`parrafo1_${lang}`].trim();
             }
             if (cfg[`parrafo2_${lang}`] && cfg[`parrafo2_${lang}`].trim()) {
                 contenidoQuienesSomos[lang].parrafo2 = cfg[`parrafo2_${lang}`].trim();
             }
+
+            // Actualizar los 3 pilares si vienen configurados en Sheets
+            [0, 1, 2].forEach(idx => {
+                const n = idx + 1;
+                if (cfg[`pilar${n}_icono`] && cfg[`pilar${n}_icono`].trim()) {
+                    contenidoQuienesSomos[lang].pilares[idx].icono = cfg[`pilar${n}_icono`].trim();
+                }
+                if (cfg[`pilar${n}_titulo_${lang}`] && cfg[`pilar${n}_titulo_${lang}`].trim()) {
+                    contenidoQuienesSomos[lang].pilares[idx].titulo = cfg[`pilar${n}_titulo_${lang}`].trim();
+                }
+                if (cfg[`pilar${n}_desc_${lang}`] && cfg[`pilar${n}_desc_${lang}`].trim()) {
+                    contenidoQuienesSomos[lang].pilares[idx].desc = cfg[`pilar${n}_desc_${lang}`].trim();
+                }
+            });
         });
     } catch (e) {
         // Si la pestaña aún no existe en Sheets, usa el contenido predeterminado sin errores
@@ -946,6 +974,7 @@ function restaurarEstadoPrevio() {
         }
 
         aplicarTextosEstaticosIdioma();
+        renderizarCatalogoHTML();
 
         if (typeof guardado.nombreCliente === 'string') {
             const elNombre = document.getElementById('nombre-cliente');
@@ -993,6 +1022,8 @@ function restaurarEstadoPrevio() {
 
         if (guardado.singleTour && catalogoToursDinamico[guardado.singleTour]) {
             singleTourSeleccionado = guardado.singleTour;
+            const elTour = document.getElementById('tour-select');
+            if (elTour) elTour.value = guardado.singleTour;
         }
         if (typeof guardado.singleComplementoIndex === 'number') {
             singleComplementoIndex = guardado.singleComplementoIndex;
@@ -1055,7 +1086,6 @@ async function descargarYProcesarCatalogo() {
             const precios3 = fila.precios_pax_3 ? fila.precios_pax_3.split('|').map(s => parseFloat(s.trim())) : [];
             const precios4 = fila.precios_pax_4 ? fila.precios_pax_4.split('|').map(s => parseFloat(s.trim())) : [];
 
-            // Indexamos tarifas por posición (0, 1, 2...) para que funcionen idéntico en ES, EN y FR
             let tarifasPorIndice = {};
             const totalOpciones = Math.max(compEs.length, 1);
             for (let i = 0; i < totalOpciones; i++) {
@@ -1272,7 +1302,6 @@ function inicializarCalendario(conservarFecha = false) {
           }  
       });
 
-      // Actualizar placeholder del input alternativo visible de flatpickr
       if (fp && fp.altInput) {
           fp.altInput.placeholder = t('ph_fecha');
       }
