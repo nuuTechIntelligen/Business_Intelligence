@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Layout PC Diferenciado (1 Día vs Circuito) + Persistencia + Apps Script
+ * Versión Estable - Carga Paralela + Skeleton Screens + Persistencia + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -237,7 +237,7 @@ function obtenerEstadoActualConfiguracion() {
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNXsaEpkhCQbpALI6MGvwRxRKb7UjgHjo5IGMtVCgqfdGzGG1OyBM3_h58kNN0G1up/exec';
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 
@@ -366,8 +366,13 @@ async function inicializarSistema() {
           await new Promise(resolve => setTimeout(resolve, 100));  
       }  
       try {          
-          await cargarBloqueos();  
-          await descargarYProcesarCatalogo(); 
+          // Descarga en paralelo para reducir el tiempo de espera a la mitad
+          await Promise.all([
+              cargarBloqueos(),
+              descargarYProcesarCatalogo()
+          ]);
+          const inputFecha = document.getElementById('fecha-reserva');
+          if (inputFecha) inputFecha.placeholder = "Selecciona una fecha o rango...";
           restaurarEstadoPrevio();
       } catch (error) {  
           console.error("❌ Error Crítico en inicialización:", error.message);  
@@ -680,7 +685,6 @@ function renderizarEstructuraSegunModalidad() {
     if (Object.keys(catalogoToursDinamico).length === 0) return;
 
     if (modalidadActiva === 'single') {
-        // En Tour de 1 Día: mostramos selector superior y personalización debajo del tour
         if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'block';
         if(contenedorSingleInterno) contenedorSingleInterno.style.display = 'block';
         if(contenedorCentralAcordeones) {
@@ -693,7 +697,6 @@ function renderizarEstructuraSegunModalidad() {
         const select = document.getElementById('tour-select');
         if(select) mostrarTarjetaCatalogo(select.value);
     } else {
-        // En Circuito Vía Há: ocultamos el selector superior de Columna 1 y mostramos itinerario en Columna 2
         if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'none';
         if(contenedorSingleInterno) {
             contenedorSingleInterno.style.display = 'none';
@@ -852,7 +855,6 @@ function toggleAccordion(dia) {
     
     if (!isOpen) {
         item.classList.add('open');
-        // Mostrar en Columna 1 la galería y descripción del destino del día abierto
         const diaObj = circuitoEstado[dia - 1];
         if (diaObj && diaObj.tour) {
             mostrarTarjetaCatalogo(diaObj.tour);
@@ -1178,7 +1180,7 @@ function cambiarIdioma() {
 function cargarBloqueos() {  
       if (fechasBloqueadasGlobal.length > 0) {
           if (fp && typeof fp.set === 'function') fp.set("disable", fechasBloqueadasGlobal);
-          return;
+          return Promise.resolve();
       }
 
       return fetch(API_BLOQUEOS)  
