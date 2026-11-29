@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Ocasión Especial Híbrida (PC Select / Móvil Chips) + Alertas Personalizadas + Apps Script
+ * Versión Estable - Layout PC 3 Columnas Unificado + Ocasión Especial Híbrida + Alertas + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -14,7 +14,7 @@ let modalidadActiva = 'single';
 let circuitoEstado = []; // Estado persistente por cada día del circuito
 let pasoActual = 1; 
 let elementoEnfocarTrasAlerta = null; 
-let ocasionEspecialSeleccionada = "Cumpleaños"; // Valor por defecto al activar el checkbox
+let ocasionEspecialSeleccionada = "Cumpleaños"; 
 
 // CACHÉ DE BASE DE DATOS E INTERFAZ
 let fechasBloqueadasGlobal = [];
@@ -87,13 +87,11 @@ function toggleOcasionEspecial() {
 function seleccionarOcasion(valor) {
     ocasionEspecialSeleccionada = valor;
 
-    // Sincronizar select de PC
     const selectPc = document.getElementById('select-ocasion-pc');
     if (selectPc && selectPc.value !== valor) {
         selectPc.value = valor;
     }
 
-    // Sincronizar píldoras (chips) de móvil
     document.querySelectorAll('.ocasion-chip').forEach(chip => {
         if (chip.getAttribute('data-val') === valor) {
             chip.classList.add('active');
@@ -102,7 +100,6 @@ function seleccionarOcasion(valor) {
         }
     });
 
-    // Mostrar u ocultar campo de texto libre si elige "Otro"
     const wrapperOtra = document.getElementById('wrapper-otra-ocasion');
     const inputOtra = document.getElementById('input-otra-ocasion');
     if (wrapperOtra) {
@@ -504,7 +501,11 @@ function renderizarEstructuraSegunModalidad() {
 
     if (modalidadActiva === 'single') {
         if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'block';
-        if(contenedorCentralAcordeones) contenedorCentralAcordeones.innerHTML = '';
+        if(contenedorSingleInterno) contenedorSingleInterno.style.display = 'block';
+        if(contenedorCentralAcordeones) {
+            contenedorCentralAcordeones.style.display = 'none';
+            contenedorCentralAcordeones.innerHTML = '';
+        }
         
         renderizarCamposSingle();
         
@@ -512,7 +513,11 @@ function renderizarEstructuraSegunModalidad() {
         if(select) mostrarTarjetaCatalogo(select.value);
     } else {
         if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'none';
-        if(contenedorSingleInterno) contenedorSingleInterno.innerHTML = '';
+        if(contenedorSingleInterno) {
+            contenedorSingleInterno.style.display = 'none';
+            contenedorSingleInterno.innerHTML = '';
+        }
+        if(contenedorCentralAcordeones) contenedorCentralAcordeones.style.display = 'block';
         
         inicializarEstadoCircuitoSiVacio();
 
@@ -577,7 +582,7 @@ function renderizarCamposSingle() {
     if (datos.complementos.length > 0) {
         let stringTituloComplemento = (tour === 'coloradas') ? "✨ Este tour contempla:" : "📍 Personaliza tu Ruta (Elige 1)";
 
-        html += `<div class="box-personalizacion"><div class="titulo-interactivo">${stringTituloComplemento}</div>`;
+        html += `<div class="box-personalizacion" style="margin-bottom:0;"><div class="titulo-interactivo">${stringTituloComplemento}</div>`;
         datos.complementos.forEach((comp, index) => {
             html += `<label class="opcion-item"><input type="radio" name="viaha-complemento" value="${comp}" ${index === 0 ? 'checked' : ''} onchange="actualizarDependenciasFecha()"><span>${comp}</span></label>`;
         });
@@ -586,7 +591,7 @@ function renderizarCamposSingle() {
         }
         html += `</div>`;
     } else {
-        html += `<div class="box-personalizacion" style="border-style: dashed;"><div class="titulo-interactivo">📋 Ruta Integrada Completa</div><p style="font-size:15px; margin:0;">Este itinerario incluye toda la ruta clásica optimizada.</p>`;
+        html += `<div class="box-personalizacion" style="border-style: dashed; margin-bottom:0;"><div class="titulo-interactivo">📋 Ruta Integrada Completa</div><p style="font-size:15px; margin:0;">Este itinerario incluye toda la ruta clásica optimizada.</p>`;
         if (tour === 'celestun') {
             html += `<div class="viaha-nota-estacional" style="margin: 12px 0 0 0;">🦩 Nota: La temporada de avistamiento de Flamencos en esta reserva natural es de Noviembre a Febrero.</div>`;
         }
