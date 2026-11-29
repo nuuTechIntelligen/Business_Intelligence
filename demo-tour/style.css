@@ -20,6 +20,101 @@ body {
     font-size: 19px;  
 }  
 
+/* ========================================================================== 
+    SKELETON LOADERS (PANTALLA DE CARGA ANIMADA ESTILO VÍA HÁ)
+   ========================================================================== */ 
+.skeleton-box {
+    display: block;
+    background: linear-gradient(
+        90deg,
+        #EFE7DD 25%,
+        #F9F4EE 50%,
+        #EFE7DD 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmerViaHa 1.4s infinite ease-in-out;
+    border-radius: 8px;
+}
+
+@keyframes shimmerViaHa {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.skeleton-card-wrapper {
+    background: var(--light-bg);
+    border: 1px solid var(--executive-dark);
+    border-radius: 16px;
+    overflow: hidden;
+    padding-bottom: 20px;
+}
+
+.skeleton-img {
+    width: 100%;
+    height: 230px;
+    border-radius: 0;
+}
+@media (min-width: 600px) { .skeleton-img { height: 280px; } }
+
+.skeleton-body {
+    padding: 20px 20px 0 20px;
+}
+
+.skeleton-title {
+    width: 65%;
+    height: 28px;
+    margin-bottom: 16px;
+}
+
+.skeleton-line {
+    width: 100%;
+    height: 14px;
+    margin-bottom: 10px;
+}
+
+.skeleton-line.short {
+    width: 60%;
+}
+
+.skeleton-box-panel {
+    background: var(--white);
+    border: 2px solid var(--executive-dark);
+    border-radius: 14px;
+    padding: 15px;
+}
+
+.skeleton-subtitle {
+    width: 55%;
+    height: 18px;
+    margin-bottom: 14px;
+}
+
+.skeleton-radio {
+    width: 85%;
+    height: 20px;
+    margin-bottom: 10px;
+}
+
+.skeleton-block-sm {
+    width: 100%;
+    height: 64px;
+    margin-top: 12px;
+}
+
+.skeleton-price-inline {
+    display: inline-block;
+    width: 110px;
+    height: 24px;
+    vertical-align: middle;
+}
+
+.skeleton-total-inline {
+    display: inline-block;
+    width: 150px;
+    height: 36px;
+    vertical-align: middle;
+}
+
 .hero {  
     position: relative; 
     height: 32vh;             
@@ -464,7 +559,12 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     margin-top: 0; 
 }  
 .tour-info-card p { padding: 0 20px; margin: 10px 0 0 0; }  
-.tour-info-card.active { display: block; }  
+.tour-info-card.active { display: block; animation: fadeInContenido 0.35s ease; }  
+
+@keyframes fadeInContenido {
+    from { opacity: 0.4; }
+    to { opacity: 1; }
+}
 
 .counter-container { 
     display: flex; 
@@ -1174,7 +1274,7 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
         align-items: start !important; 
     }  
 
-    /* MODO TOUR DE 1 DÍA EN PC: Tal como estaba (Col 1: Info | Col 2: Cotiza tu grupo | Col 3: Resumen) */
+    /* MODO TOUR DE 1 DÍA EN PC: Col 1: Info | Col 2: Cotiza tu grupo | Col 3: Resumen */
     .container.modo-single-activo #viaha-col-info { grid-column: 1 !important; grid-row: 1 !important; }  
     .container.modo-single-activo #viaha-col-itinerario { display: none !important; }
     .container.modo-single-activo #viaha-col-configurador { display: block !important; grid-column: 2 !important; grid-row: 1 !important; }  
