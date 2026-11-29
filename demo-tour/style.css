@@ -92,7 +92,6 @@ body {
     width: 100%; 
 } 
 
-/* Control responsivo fluido del logotipo de marca (Móvil) */ 
 .hero-logo-hero { 
     display: block; 
     max-width: 150px !important;         
@@ -227,22 +226,35 @@ body {
 .accordion-header-dia { 
     width: 100%; 
     background-color: var(--white); 
-    padding: 16px 20px; 
+    padding: 14px 18px; 
     display: flex; 
     justify-content: space-between; 
     align-items: center; 
     border: none; 
     font-family: 'Big Shoulders Text', sans-serif; 
-    font-size: 20px; 
+    font-size: 19px; 
     font-weight: bold; 
     color: var(--text); 
     cursor: pointer; 
     text-align: left; 
     transition: background-color 0.3s ease; 
+    box-sizing: border-box;
+    gap: 8px;
 } 
 
 .accordion-header-dia:hover { background-color: #FFFBF7; } 
-.accordion-indicator-icon { font-size: 16px; transition: transform 0.3s ease; } 
+
+.badge-precio-dia {
+    background-color: var(--executive-dark);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+
+.accordion-indicator-icon { font-size: 14px; transition: transform 0.3s ease; } 
 .accordion-item-circuito.open .accordion-indicator-icon { transform: rotate(180deg); } 
 .accordion-content-dia { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; padding: 0 20px; } 
 
@@ -276,7 +288,7 @@ body {
     cursor: pointer; 
     font-size: 14px; 
     font-weight: bold; 
-    padding: 4px 8px; 
+    padding: 4px 6px; 
     font-family: 'Big Shoulders Text', sans-serif; 
     text-transform: uppercase; 
 } 
@@ -480,6 +492,84 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
 .qty-val { font-size: 18px; font-weight: bold; }  
 
 /* ========================================================================== 
+    TARJETA DE RESUMEN DE SELECCIÓN EN VIVO
+   ========================================================================== */ 
+.resumen-seleccion-card {
+    background-color: var(--white);
+    border: 2px solid var(--executive-dark);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-top: 18px;
+    text-align: left;
+}
+
+.resumen-header {
+    font-size: 16px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text);
+    border-bottom: 1px dashed var(--turquesa);
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+    letter-spacing: 0.5px;
+}
+
+.resumen-body {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.45;
+}
+
+.resumen-linea {
+    margin-bottom: 6px;
+}
+
+.resumen-linea:last-child {
+    margin-bottom: 0;
+}
+
+.resumen-dia-item {
+    background-color: var(--light-bg);
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    border-left: 3px solid var(--turquesa);
+}
+
+.resumen-dia-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.resumen-dia-precio {
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    background-color: var(--executive-dark);
+    padding: 1px 8px;
+    border-radius: 12px;
+}
+
+.resumen-dia-detalle {
+    font-size: 13px;
+    color: #666;
+    margin-top: 2px;
+}
+
+.resumen-grupo-footer {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid #eee;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+/* ========================================================================== 
     CAJA DE RESUMEN, DESGLOSE POR PERSONA Y BADGE DE AHORRO
    ========================================================================== */ 
 .summary-box { 
@@ -488,7 +578,7 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     padding: 18px 15px; 
     border-radius: 15px; 
     text-align: center; 
-    margin-top: 20px; 
+    margin-top: 15px; 
 }  
 
 .desglose-pax-container {
