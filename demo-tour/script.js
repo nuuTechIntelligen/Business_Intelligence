@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Carga Paralela + Skeleton Screens + Persistencia + Apps Script
+ * Versión Estable - Modal Quiénes Somos + Carga Paralela + Skeleton + Persistencia + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -25,6 +25,50 @@ let catalogoToursDinamico = {};
 
 const STORAGE_KEY = 'viaha_cotizador_estado_v1';
 
+// CONTENIDO CONFIGURABLE DE QUIÉNES SOMOS (Listo para parametrizar en Google Sheets)
+const contenidoQuienesSomos = {
+    es: {
+        titulo: "🌿 Quiénes Somos",
+        tipoMedia: "galeria", // Cambia a "video" cuando tengas la URL de YouTube/Vimeo o MP4
+        videoUrl: "", // Ejemplo YouTube embed: "https://www.youtube.com/embed/TU_ID_VIDEO"
+        fotos: [
+            "img/portada/Portada.webp",
+            "img/portada/Portada2.webp",
+            "img/portada/Portada4.webp"
+        ],
+        parrafo1: "Somos <strong>Vía Há México</strong>, un proyecto creado por <strong>Roberto y Romain</strong> con una misión clara: transformar la manera en que descubres la Península de Yucatán, alejándonos del turismo masivo para ofrecer expediciones privadas, auténticas y a tu propio ritmo.",
+        parrafo2: "Combinamos la interpretación cultural de guías federales certificados con <strong>fotografía profesional incluida</strong> en cada recorrido, para que vivas el presente sin preocuparte por la cámara mientras nosotros capturamos tus mejores recuerdos.",
+        pilares: [
+            { icono: "📸", titulo: "Fotografía Pro", desc: "Sesión documental incluida durante toda tu experiencia." },
+            { icono: "🧭", titulo: "100% Privado", desc: "Itinerarios flexibles diseñados a la medida de tu grupo." },
+            { icono: "🌱", titulo: "Impacto Local", desc: "Apoyo directo a comunidades mayas y conservación." }
+        ],
+        btnAgendar: "📞 Conócenos en una Llamada",
+        btnCerrar: "Volver a mi Cotización"
+    },
+    en: {
+        titulo: "🌿 About Us",
+        tipoMedia: "galeria",
+        videoUrl: "",
+        fotos: [
+            "img/portada/Portada.webp",
+            "img/portada/Portada2.webp",
+            "img/portada/Portada4.webp"
+        ],
+        parrafo1: "We are <strong>Vía Há México</strong>, founded by <strong>Roberto and Romain</strong> with a clear mission: transforming the way you explore the Yucatán Peninsula, moving away from mass tourism to craft private, authentic expeditions at your own pace.",
+        parrafo2: "We blend certified cultural guiding with <strong>professional photography included</strong> on every journey, so you can stay present in the moment while we capture your best memories.",
+        pilares: [
+            { icono: "📸", titulo: "Pro Photography", desc: "Documentary photo session included throughout your tour." },
+            { icono: "🧭", titulo: "100% Private", desc: "Flexible itineraries tailored specifically to your group." },
+            { icono: "🌱", titulo: "Local Impact", desc: "Direct support for Mayan communities and nature." }
+        ],
+        btnAgendar: "📞 Meet Us on a Call",
+        btnCerrar: "Back to My Quote"
+    }
+};
+
+let posicionCarruselQuienes = 0;
+
 // OPERACIÓN SEGURA DE ANALÍTICAS
 const safeGtag = (eventName, params) => {
     try {
@@ -37,6 +81,88 @@ const safeGtag = (eventName, params) => {
         console.error("Error al enviar métricas a Analytics:", e);
     }
 };
+
+/* ==========================================================================
+   MODAL QUIÉNES SOMOS (VIDEO O GALERÍA + HISTORIA)
+   ========================================================================== */
+function abrirQuienesSomos(origen = 'barra_superior') {
+    const modal = document.getElementById('modal-quienes-somos');
+    const contenedor = document.getElementById('contenedor-render-quienes');
+    if (!modal || !contenedor) return;
+
+    const info = contenidoQuienesSomos[idiomaActual] || contenidoQuienesSomos.es;
+    posicionCarruselQuienes = 0;
+
+    let htmlMedia = "";
+    if (info.tipoMedia === "video" && info.videoUrl) {
+        if (info.videoUrl.endsWith(".mp4")) {
+            htmlMedia = `
+                <div class="quienes-video-wrapper">
+                    <video src="${info.videoUrl}" controls playsinline></video>
+                </div>`;
+        } else {
+            htmlMedia = `
+                <div class="quienes-video-wrapper">
+                    <iframe src="${info.videoUrl}" title="Vía Há México" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                </div>`;
+        }
+    } else if (info.fotos && info.fotos.length > 0) {
+        let slidesHtml = info.fotos.map(src => `<img src="${src}" alt="Equipo Vía Há México">`).join('');
+        htmlMedia = `
+            <div class="carousel-container" style="margin: 15px 0; border: 2px solid var(--executive-dark);">
+                <button type="button" class="carousel-btn prev" onclick="moverCarruselQuienes(-1)">&#10094;</button>
+                <div class="carousel-track" id="track-quienes-somos">
+                    ${slidesHtml}
+                </div>
+                <button type="button" class="carousel-btn next" onclick="moverCarruselQuienes(1)">&#10095;</button>
+            </div>`;
+    }
+
+    let pilaresHtml = info.pilares.map(p => `
+        <div class="quienes-pilar-item">
+            <div class="quienes-pilar-icono">${p.icono}</div>
+            <div class="quienes-pilar-titulo">${p.titulo}</div>
+            <div class="quienes-pilar-desc">${p.desc}</div>
+        </div>
+    `).join('');
+
+    contenedor.innerHTML = `
+        <h3 class="section-title" style="margin-top:0;">${info.titulo}</h3>
+        ${htmlMedia}
+        <p class="quienes-historia-texto">${info.parrafo1}</p>
+        <p class="quienes-historia-texto">${info.parrafo2}</p>
+        <div class="quienes-pilares-grid">
+            ${pilaresHtml}
+        </div>
+        <div class="quienes-acciones-row">
+            <button type="button" class="btn-quienes-secundario" onclick="cerrarQuienesSomos(); dispararAgendado();">${info.btnAgendar}</button>
+            <button type="button" class="btn-whatsapp" style="flex:1; margin-top:0; border:none; cursor:pointer; font-size:18px; padding:13px;" onclick="cerrarQuienesSomos()">${info.btnCerrar}</button>
+        </div>
+    `;
+
+    modal.style.display = 'flex';
+    safeGtag('apertura_quienes_somos', { 'origen_clic': origen, 'idioma': idiomaActual });
+}
+
+function cerrarQuienesSomos() {
+    const modal = document.getElementById('modal-quienes-somos');
+    const contenedor = document.getElementById('contenedor-render-quienes');
+    if (modal) modal.style.display = 'none';
+    if (contenedor) contenedor.innerHTML = ''; // Detiene cualquier video en reproducción al cerrar
+}
+
+function moverCarruselQuienes(direccion) {
+    const track = document.getElementById('track-quienes-somos');
+    if (!track) return;
+    const imgs = track.querySelectorAll('img');
+    if (imgs.length === 0) return;
+
+    posicionCarruselQuienes += direccion;
+    if (posicionCarruselQuienes >= imgs.length) posicionCarruselQuienes = 0;
+    if (posicionCarruselQuienes < 0) posicionCarruselQuienes = imgs.length - 1;
+
+    track.style.transform = `translateX(${posicionCarruselQuienes * -100}%)`;
+}
 
 /* ==========================================================================
    PERSISTENCIA DE ESTADO EN LOCALSTORAGE (AL RECARGAR LA PÁGINA)
@@ -237,7 +363,7 @@ function obtenerEstadoActualConfiguracion() {
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNXsaEpkhCQbpALI6MGvwRxRKb7UjgHjo5IGMtVCgqfdGzGG1OyBM3_h58kNN0G1up/exec';
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 
@@ -366,7 +492,6 @@ async function inicializarSistema() {
           await new Promise(resolve => setTimeout(resolve, 100));  
       }  
       try {          
-          // Descarga en paralelo para reducir el tiempo de espera a la mitad
           await Promise.all([
               cargarBloqueos(),
               descargarYProcesarCatalogo()
