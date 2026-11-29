@@ -22,7 +22,7 @@
 
      <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet"> 
      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"> 
-     <link rel="stylesheet" href="style.css?v=11"> 
+     <link rel="stylesheet" href="style.css?v=12"> 
 
      <!-- Google tag (gtag.js) -->
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
@@ -37,6 +37,14 @@
 <body> 
 
      <div class="hero"> 
+         <!-- SELECTOR DE IDIOMA FLOTANTE EN HERO (SOLO CELULAR) -->
+         <div class="hero-lang-mobile-wrapper">
+             <select id="lang-switch-mobile" aria-label="Idioma" onchange="cambiarIdioma(this.value)">
+                 <option value="es">🌐 Español</option>
+                 <option value="en">🌐 English</option>
+             </select>
+         </div>
+
          <div class="hero-slider-wrapper">
              <div class="slide-foto" style="background-image: url('img/portada/Portada.webp');"></div>
              <div class="slide-foto" style="background-image: url('img/portada/Portada2.webp');"></div>
@@ -78,7 +86,7 @@
              <button type="button" id="btn-agendar-llamada" class="btn-agendar-top" onclick="dispararAgendado()">
                  📞 Agendar Llamada
              </button>
-             <select id="lang-switch" onchange="cambiarIdioma()"> 
+             <select id="lang-switch" class="lang-select-pc-only" onchange="cambiarIdioma(this.value)"> 
                  <option value="es">Español</option> 
                  <option value="en">English</option> 
              </select> 
@@ -336,6 +344,6 @@
 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script> 
-     <script src="script.js?v=11"></script> 
+     <script src="script.js?v=12"></script> 
 </body> 
 </html>
