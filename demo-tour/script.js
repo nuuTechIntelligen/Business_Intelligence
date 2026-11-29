@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Alertas Personalizadas + Nombre en Agenda + Resumen Completo + Apps Script
+ * Versión Estable - Ocasión Especial Híbrida (PC Select / Móvil Chips) + Alertas Personalizadas + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -13,7 +13,8 @@ let idiomaActual = "es";
 let modalidadActiva = 'single';
 let circuitoEstado = []; // Estado persistente por cada día del circuito
 let pasoActual = 1; 
-let elementoEnfocarTrasAlerta = null; // Guarda el input a enfocar al cerrar el modal de aviso
+let elementoEnfocarTrasAlerta = null; 
+let ocasionEspecialSeleccionada = "Cumpleaños"; // Valor por defecto al activar el checkbox
 
 // CACHÉ DE BASE DE DATOS E INTERFAZ
 let fechasBloqueadasGlobal = [];
@@ -67,6 +68,67 @@ function cerrarAlertaViaHa() {
     }
 }
 
+/* ==========================================================================
+   LÓGICA DE OCASIÓN ESPECIAL HÍBRIDA (CHECKBOX + SELECT PC / CHIPS MÓVIL)
+   ========================================================================== */
+function toggleOcasionEspecial() {
+    const check = document.getElementById('check-ocasion-especial');
+    const contenedor = document.getElementById('ocasion-contenido-desplegable');
+    if (!check || !contenedor) return;
+
+    if (check.checked) {
+        contenedor.style.display = 'block';
+    } else {
+        contenedor.style.display = 'none';
+    }
+    calcular();
+}
+
+function seleccionarOcasion(valor) {
+    ocasionEspecialSeleccionada = valor;
+
+    // Sincronizar select de PC
+    const selectPc = document.getElementById('select-ocasion-pc');
+    if (selectPc && selectPc.value !== valor) {
+        selectPc.value = valor;
+    }
+
+    // Sincronizar píldoras (chips) de móvil
+    document.querySelectorAll('.ocasion-chip').forEach(chip => {
+        if (chip.getAttribute('data-val') === valor) {
+            chip.classList.add('active');
+        } else {
+            chip.classList.remove('active');
+        }
+    });
+
+    // Mostrar u ocultar campo de texto libre si elige "Otro"
+    const wrapperOtra = document.getElementById('wrapper-otra-ocasion');
+    const inputOtra = document.getElementById('input-otra-ocasion');
+    if (wrapperOtra) {
+        if (valor === 'Otro') {
+            wrapperOtra.style.display = 'block';
+            if (inputOtra) inputOtra.focus();
+        } else {
+            wrapperOtra.style.display = 'none';
+        }
+    }
+
+    calcular();
+}
+
+function obtenerTextoOcasionEspecial() {
+    const check = document.getElementById('check-ocasion-especial');
+    if (!check || !check.checked) return "";
+
+    if (ocasionEspecialSeleccionada === 'Otro') {
+        const inputOtra = document.getElementById('input-otra-ocasion');
+        const textoLibre = inputOtra ? inputOtra.value.trim() : "";
+        return textoLibre ? `Otra ocasión (${textoLibre})` : "Otra ocasión especial";
+    }
+    return ocasionEspecialSeleccionada;
+}
+
 // Captura de estado actual completo para Looker Studio
 function obtenerEstadoActualConfiguracion() {
     let tourSel = "";
@@ -96,7 +158,7 @@ function obtenerEstadoActualConfiguracion() {
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNXsaEpkhCQbpALI6MGvwRxRKb7UjgHjo5IGMtVCgqfdGzGG1OyBM3_h58kNN0G1up/exec';
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 
@@ -686,6 +748,8 @@ function calcular() {
       let granTotalSinDescuento = 0;
       const totalPasajeros = adultos + ninos;
       const contenedorResumen = document.getElementById('resumen-seleccion-contenido');
+      const ocasionTxt = obtenerTextoOcasionEspecial();
+      let htmlOcasionResumen = ocasionTxt ? `<div class="resumen-ocasion-tag">🎉 Ocasión Especial: ${ocasionTxt}</div>` : "";
       let htmlResumen = "";
 
       if (modalidadActiva === 'single') {
@@ -704,6 +768,7 @@ function calcular() {
               <div class="resumen-linea">🌴 <strong>Destino:</strong> ${nombreTourTxt}</div>
               <div class="resumen-linea">📍 <strong>Ruta:</strong> ${compSel}</div>
               <div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>
+              ${htmlOcasionResumen}
               <div class="resumen-inc-no-inc">
                   <div class="resumen-inc-bloque">
                       <div class="resumen-inc-titulo">🟢 Incluye</div>
@@ -750,6 +815,7 @@ function calcular() {
           });
           htmlResumen += `
               <div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>
+              ${htmlOcasionResumen}
               <div class="resumen-inc-no-inc">
                   <div class="resumen-inc-bloque">
                       <div class="resumen-inc-titulo">🟢 Incluye el Circuito</div>
@@ -935,13 +1001,16 @@ function enviarWhatsApp() {
           idiomaTexto = inputOtro ? `Otro (${inputOtro})` : "Otro (No especificado)";
       }
 
+      const ocasionTexto = obtenerTextoOcasionEspecial();
+      const lineaOcasionWa = ocasionTexto ? `\n🎉 *Ocasión Especial:* ${ocasionTexto}` : "";
+
       const estadoAnaliticoFinal = obtenerEstadoActualConfiguracion();
       let mensaje = "";
 
       if (modalidadActiva === 'single') {
-          mensaje = `¡Hola! Me interesa reservar un tour *PRIVADO* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n🌴 *Tour:* ${estadoAnaliticoFinal.tour}\n📍 *Ruta:* ${estadoAnaliticoFinal.ruta}\n🗣️ *Idioma:* ${idiomaTexto}\n📅 *Fecha:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos}\n👶 *Niños:* ${ninos}\n💵 *Por persona:* ${precioUnitario}\n💰 *Total estimado:* ${total}\n\n¿Tienen disponibilidad?`;
+          mensaje = `¡Hola! Me interesa reservar un tour *PRIVADO* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n🌴 *Tour:* ${estadoAnaliticoFinal.tour}\n📍 *Ruta:* ${estadoAnaliticoFinal.ruta}\n🗣️ *Idioma:* ${idiomaTexto}\n📅 *Fecha:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos}\n👶 *Niños:* ${ninos}${lineaOcasionWa}\n💵 *Por persona:* ${precioUnitario}\n💰 *Total estimado:* ${total}\n\n¿Tienen disponibilidad?`;
       } else {
-          mensaje = `¡Hola! Me interesa cotizar un *CIRCUITO PRIVADO MULTIDÍAS* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n📅 *Período:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos} | 👶 *Niños:* ${ninos}\n🗣️ *Idioma:* ${idiomaTexto}\n\n🗺️ *ITINERARIO PLANIFICADO:*`;
+          mensaje = `¡Hola! Me interesa cotizar un *CIRCUITO PRIVADO MULTIDÍAS* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n📅 *Período:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos} | 👶 *Niños:* ${ninos}\n🗣️ *Idioma:* ${idiomaTexto}${lineaOcasionWa}\n\n🗺️ *ITINERARIO PLANIFICADO:*`;
           
           circuitoEstado.forEach((diaObj, index) => {
               const numDia = index + 1;
@@ -959,6 +1028,7 @@ function enviarWhatsApp() {
           'destination_selected': estadoAnaliticoFinal.tour,
           'route_complement': estadoAnaliticoFinal.ruta,
           'tour_language_required': idiomaActual,
+          'special_occasion': ocasionTexto || "Ninguna",
           'total_value_numeric': parseFloat(total.replace(/[^0-9.-]+/g,"")) || 0,
           'adults_count': adultos,
           'children_count': ninos,
