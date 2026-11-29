@@ -22,7 +22,7 @@
 
      <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet"> 
      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"> 
-     <link rel="stylesheet" href="style.css"> 
+     <link rel="stylesheet" href="style.css?v=4"> 
 
      <!-- Google tag (gtag.js) -->
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
@@ -96,8 +96,8 @@
          
          <div class="grid-layout" id="viaha-grid-layout"> 
               
+             <!-- COLUMNA 1: DESTINO Y GALERÍA -->
              <div class="grid-col-1 wizard-step active" data-step="1" id="viaha-col-info"> 
-                 
                  <div id="wrapper-selector-single-fijo" style="margin-bottom: 20px;">
                      <select id="tour-select" class="tour-picker" onchange="actualizarInterfazSingle()">
                          <option value="chichen">SUMERGETE CHICHÉN ITZÁ</option>
@@ -110,107 +110,113 @@
                  </div>
 
                  <div id="catalogo-tarjetas-tours"></div>
-
-                 <div id="wrapper-personalizacion-single" style="margin-top: 20px;"></div>
              </div>  
 
+             <!-- COLUMNA 2: CONFIGURACIÓN DE RUTA / ITINERARIO + DATOS DEL GRUPO -->
              <div class="grid-col-1-b wizard-step active" data-step="1" id="viaha-col-configurador">
+                 <div id="wrapper-personalizacion-single" style="margin-bottom: 20px;"></div>
                  <div id="seccion-personalizacion-tour"></div>
+
+                 <div id="bloque-datos-grupo-col2" style="margin-top: 20px;">
+                     <div class="cotizador-header-wrapper"> 
+                         <div class="dynamic-tour-logo-container logo-c2"></div> 
+                         <h3 class="section-title" data-i18n="titulo_cotizador" style="margin: 0; border:none; padding:0;">Cotiza tu grupo</h3> 
+                     </div> 
+
+                     <div class="form-group"> 
+                         <label class="input-label">Nombre</label> 
+                         <input type="text" id="nombre-cliente" placeholder="Escribe tu nombre completo..."> 
+                     </div> 
+
+                     <div class="form-group">
+                         <label class="input-label">🗣️ Idioma del Guía</label>
+                         <select id="select-idioma-global" class="tour-picker" onchange="toggleOtroIdioma(this.value)">
+                             <option value="Español" selected>Español</option>
+                             <option value="Inglés">Inglés</option>
+                             <option value="Francés">Francés</option>
+                             <option value="Otro">Otro idioma...</option>
+                         </select>
+                         <div id="wrapper-otro-idioma-global" style="display:none; margin-top: 8px;">
+                             <input type="text" id="input-otro-idioma-global" class="input-otro-idioma" placeholder="Especificar idioma...">
+                         </div>
+                     </div>
+                        
+                     <div class="form-group"> 
+                         <label id="label-fecha-dinamica" class="input-label">Fecha del Recorrido</label> 
+                         <input type="text" id="fecha-reserva" placeholder="Selecciona una fecha o rango..."> 
+                     </div> 
+
+                     <div class="counter-container"> 
+                         <span class="counter-label">Adultos</span> 
+                         <div class="counter-controls"> 
+                             <button class="btn-qty" onclick="cambiarCant('adultos', -1)">-</button> 
+                             <span id="qty-adultos" class="qty-val">2</span> 
+                             <button class="btn-qty" onclick="cambiarCant('adultos', 1)">+</button> 
+                         </div> 
+                     </div> 
+
+                     <div class="counter-container"> 
+                         <span class="counter-label">Niños (-12 años)</span> 
+                         <div class="counter-controls"> 
+                             <button class="btn-qty" onclick="cambiarCant('ninos', -1)">-</button> 
+                             <span id="qty-ninos" class="qty-val">0</span> 
+                             <button class="btn-qty" onclick="cambiarCant('ninos', 1)">+</button> 
+                         </div> 
+                     </div> 
+
+                     <!-- SECCIÓN HÍBRIDA DE OCASIÓN ESPECIAL -->
+                     <div class="ocasion-especial-box">
+                         <label class="ocasion-checkbox-label">
+                             <input type="checkbox" id="check-ocasion-especial" onchange="toggleOcasionEspecial()">
+                             <span>🎉 ¿Celebran alguna ocasión especial?</span>
+                         </label>
+
+                         <div id="ocasion-contenido-desplegable" class="ocasion-desplegable" style="display:none;">
+                             <p class="ocasion-subtexto">Cuéntanos qué celebran para preparar un detalle especial en su recorrido:</p>
+                             
+                             <div class="ocasion-pc-only">
+                                 <select id="select-ocasion-pc" class="tour-picker" onchange="seleccionarOcasion(this.value)">
+                                     <option value="Cumpleaños">🎂 Cumpleaños</option>
+                                     <option value="Aniversario / Luna de miel">💍 Aniversario / Luna de miel</option>
+                                     <option value="Propuesta de matrimonio">💖 Propuesta de matrimonio</option>
+                                     <option value="Graduación / Logro">🎓 Graduación / Logro especial</option>
+                                     <option value="Otro">✨ Otra ocasión...</option>
+                                 </select>
+                             </div>
+
+                             <div class="ocasion-mobile-only">
+                                 <div class="ocasion-chips-grid">
+                                     <button type="button" class="ocasion-chip active" data-val="Cumpleaños" onclick="seleccionarOcasion('Cumpleaños')">🎂 Cumpleaños</button>
+                                     <button type="button" class="ocasion-chip" data-val="Aniversario / Luna de miel" onclick="seleccionarOcasion('Aniversario / Luna de miel')">💍 Aniversario</button>
+                                     <button type="button" class="ocasion-chip" data-val="Propuesta de matrimonio" onclick="seleccionarOcasion('Propuesta de matrimonio')">💖 Propuesta</button>
+                                     <button type="button" class="ocasion-chip" data-val="Graduación / Logro" onclick="seleccionarOcasion('Graduación / Logro')">🎓 Graduación</button>
+                                     <button type="button" class="ocasion-chip" data-val="Otro" onclick="seleccionarOcasion('Otro')">✨ Otro</button>
+                                 </div>
+                             </div>
+
+                             <div id="wrapper-otra-ocasion" style="display:none; margin-top: 10px;">
+                                 <input type="text" id="input-otra-ocasion" class="input-otro-idioma" placeholder="Escribe qué celebran (ej. Bodas de plata, viaje de amigas...)" oninput="calcular()">
+                             </div>
+                         </div>
+                     </div>
+                 </div>
              </div>
 
              <div class="wizard-step active mobile-nav-buttons circuit-only-btn" data-step="1" style="order: 99;">
                  <button class="btn-wizard next" onclick="irPaso(2)">Siguiente: Cotización y Datos ➔</button>
              </div>
 
+             <!-- COLUMNA 3: RESUMEN, TOTAL Y RESERVA -->
              <div class="grid-col-2 wizard-step" data-step="2" id="viaha-col-cotizador"> 
                  
                  <div class="mobile-nav-buttons circuit-only-btn" style="margin-top: 0; margin-bottom: 25px;">
                      <button class="btn-wizard prev" onclick="irPaso(1)">⬅ Modificar Itinerario</button>
                  </div>
 
-                 <div class="cotizador-header-wrapper"> 
-                     <div class="dynamic-tour-logo-container logo-c2"></div> 
-                     <h3 class="section-title" data-i18n="titulo_cotizador" style="margin: 0; border:none; padding:0;">Cotiza tu grupo</h3> 
-                 </div> 
-
-                 <div class="form-group"> 
-                     <label class="input-label">Nombre</label> 
-                     <input type="text" id="nombre-cliente" placeholder="Escribe tu nombre completo..."> 
-                 </div> 
-
-                 <div class="form-group">
-                     <label class="input-label">🗣️ Idioma del Guía</label>
-                     <select id="select-idioma-global" class="tour-picker" onchange="toggleOtroIdioma(this.value)">
-                         <option value="Español" selected>Español</option>
-                         <option value="Inglés">Inglés</option>
-                         <option value="Francés">Francés</option>
-                         <option value="Otro">Otro idioma...</option>
-                     </select>
-                     <div id="wrapper-otro-idioma-global" style="display:none; margin-top: 8px;">
-                         <input type="text" id="input-otro-idioma-global" class="input-otro-idioma" placeholder="Especificar idioma...">
-                     </div>
-                 </div>
-                    
-                 <div class="form-group"> 
-                     <label id="label-fecha-dinamica" class="input-label">Fecha del Recorrido</label> 
-                     <input type="text" id="fecha-reserva" placeholder="Selecciona una fecha o rango..."> 
-                 </div> 
-
-                 <div class="counter-container"> 
-                     <span class="counter-label">Adultos</span> 
-                     <div class="counter-controls"> 
-                         <button class="btn-qty" onclick="cambiarCant('adultos', -1)">-</button> 
-                         <span id="qty-adultos" class="qty-val">2</span> 
-                         <button class="btn-qty" onclick="cambiarCant('adultos', 1)">+</button> 
-                     </div> 
-                 </div> 
-
-                 <div class="counter-container"> 
-                     <span class="counter-label">Niños (-12 años)</span> 
-                     <div class="counter-controls"> 
-                         <button class="btn-qty" onclick="cambiarCant('ninos', -1)">-</button> 
-                         <span id="qty-ninos" class="qty-val">0</span> 
-                         <button class="btn-qty" onclick="cambiarCant('ninos', 1)">+</button> 
-                     </div> 
-                 </div> 
-
-                 <!-- SECCIÓN HÍBRIDA DE OCASIÓN ESPECIAL (CHECKBOX + SELECT EN PC / CHIPS EN MÓVIL) -->
-                 <div class="ocasion-especial-box">
-                     <label class="ocasion-checkbox-label">
-                         <input type="checkbox" id="check-ocasion-especial" onchange="toggleOcasionEspecial()">
-                         <span>🎉 ¿Celebran alguna ocasión especial?</span>
-                     </label>
-
-                     <div id="ocasion-contenido-desplegable" class="ocasion-desplegable" style="display:none;">
-                         <p class="ocasion-subtexto">Cuéntanos qué celebran para preparar un detalle especial en su recorrido:</p>
-                         
-                         <!-- Vista Escritorio: Selector Desplegable (Opción 1) -->
-                         <div class="ocasion-pc-only">
-                             <select id="select-ocasion-pc" class="tour-picker" onchange="seleccionarOcasion(this.value)">
-                                 <option value="Cumpleaños">🎂 Cumpleaños</option>
-                                 <option value="Aniversario / Luna de miel">💍 Aniversario / Luna de miel</option>
-                                 <option value="Propuesta de matrimonio">💖 Propuesta de matrimonio</option>
-                                 <option value="Graduación / Logro">🎓 Graduación / Logro especial</option>
-                                 <option value="Otro">✨ Otra ocasión...</option>
-                             </select>
-                         </div>
-
-                         <!-- Vista Celular: Píldoras Táctiles (Opción 3) -->
-                         <div class="ocasion-mobile-only">
-                             <div class="ocasion-chips-grid">
-                                 <button type="button" class="ocasion-chip active" data-val="Cumpleaños" onclick="seleccionarOcasion('Cumpleaños')">🎂 Cumpleaños</button>
-                                 <button type="button" class="ocasion-chip" data-val="Aniversario / Luna de miel" onclick="seleccionarOcasion('Aniversario / Luna de miel')">💍 Aniversario</button>
-                                 <button type="button" class="ocasion-chip" data-val="Propuesta de matrimonio" onclick="seleccionarOcasion('Propuesta de matrimonio')">💖 Propuesta</button>
-                                 <button type="button" class="ocasion-chip" data-val="Graduación / Logro" onclick="seleccionarOcasion('Graduación / Logro')">🎓 Graduación</button>
-                                 <button type="button" class="ocasion-chip" data-val="Otro" onclick="seleccionarOcasion('Otro')">✨ Otro</button>
-                             </div>
-                         </div>
-
-                         <!-- Campo de texto condicional si elige "Otro" -->
-                         <div id="wrapper-otra-ocasion" style="display:none; margin-top: 10px;">
-                             <input type="text" id="input-otra-ocasion" class="input-otro-idioma" placeholder="Escribe qué celebran (ej. Bodas de plata, viaje de amigas...)" oninput="calcular()">
-                         </div>
-                     </div>
+                 <!-- RESUMEN EN VIVO DE LA SELECCIÓN -->
+                 <div id="resumen-seleccion-box" class="resumen-seleccion-card" style="margin-top: 0;">
+                     <div class="resumen-header">📋 Resumen de tu Selección</div>
+                     <div id="resumen-seleccion-contenido" class="resumen-body"></div>
                  </div>
 
                  <div class="sello-sustentable-box">
@@ -218,12 +224,6 @@
                      <p class="sello-text">
                          <strong>Compromiso Mexcellent:</strong> Al contratar tu experiencia con Vía Há México, un porcentaje de tu pago se destina directamente al desarrollo sustentable de las comunidades mayas y la preservación de su entorno natural.
                      </p>
-                 </div>
-
-                 <!-- RESUMEN EN VIVO DE LA SELECCIÓN -->
-                 <div id="resumen-seleccion-box" class="resumen-seleccion-card">
-                     <div class="resumen-header">📋 Resumen de tu Selección</div>
-                     <div id="resumen-seleccion-contenido" class="resumen-body"></div>
                  </div>
 
                  <div class="summary-box"> 
@@ -279,7 +279,7 @@
          </div>
      </div>
 
-     <!-- MODAL DE AVISO PERSONALIZADO (REEMPLAZA ALERT NATIVO) -->
+     <!-- MODAL DE AVISO PERSONALIZADO -->
      <div id="modal-alerta-viaha" class="modal-alerta-overlay" onclick="if(event.target === this) cerrarAlertaViaHa()">
          <div class="modal-alerta-card">
              <div class="modal-alerta-icono" id="alerta-viaha-icono">✨</div>
@@ -291,6 +291,6 @@
 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script> 
-     <script src="script.js"></script> 
+     <script src="script.js?v=4"></script> 
 </body> 
 </html>
