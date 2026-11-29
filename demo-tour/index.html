@@ -22,7 +22,7 @@
 
      <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet"> 
      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"> 
-     <link rel="stylesheet" href="style.css?v=8"> 
+     <link rel="stylesheet" href="style.css?v=9"> 
 
      <!-- Google tag (gtag.js) -->
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
@@ -96,7 +96,7 @@
          
          <div class="grid-layout" id="viaha-grid-layout"> 
               
-             <!-- COLUMNA 1: SELECTOR DE DESTINO, GALERÍA Y CONFIGURACIÓN DE RUTA / ITINERARIO -->
+             <!-- BLOQUE A: SELECTOR (SOLO 1 DÍA), GALERÍA, DESCRIPCIÓN Y PERSONALIZACIÓN -->
              <div class="grid-col-1 wizard-step active" data-step="1" id="viaha-col-info"> 
                  <div id="wrapper-selector-single-fijo" style="margin-bottom: 20px;">
                      <select id="tour-select" class="tour-picker" onchange="actualizarInterfazSingle()">
@@ -112,10 +112,14 @@
                  <div id="catalogo-tarjetas-tours"></div>
 
                  <div id="wrapper-personalizacion-single" style="margin-top: 20px;"></div>
-                 <div id="seccion-personalizacion-tour" style="margin-top: 20px;"></div>
              </div>  
 
-             <!-- COLUMNA 2: DATOS DEL GRUPO -->
+             <!-- BLOQUE B: ITINERARIO DEL CIRCUITO POR DÍAS (EN PC CIRCUITO PASA A COLUMNA 2) -->
+             <div class="grid-col-circuit-itinerario wizard-step active" data-step="1" id="viaha-col-itinerario">
+                 <div id="seccion-personalizacion-tour"></div>
+             </div>
+
+             <!-- BLOQUE C: COTIZA TU GRUPO (EN PC 1 DÍA VA EN COL 2; EN PC CIRCUITO PASA DEBAJO DE COL 1) -->
              <div class="grid-col-1-b wizard-step active" data-step="1" id="viaha-col-configurador">
                  <div id="bloque-datos-grupo-col2">
                      <div class="cotizador-header-wrapper"> 
@@ -206,7 +210,7 @@
                  <button class="btn-wizard next" onclick="irPaso(2)">Siguiente: Cotización y Datos ➔</button>
              </div>
 
-             <!-- COLUMNA 3: TÍTULO RESUMEN, DETALLE, TOTAL Y RESERVA -->
+             <!-- COLUMNA 3: RESUMEN, DETALLE, TOTAL Y RESERVA -->
              <div class="grid-col-2 wizard-step" data-step="2" id="viaha-col-cotizador"> 
                  
                  <div class="mobile-nav-buttons circuit-only-btn" style="margin-top: 0; margin-bottom: 25px;">
@@ -294,6 +298,6 @@
 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script> 
-     <script src="script.js?v=8"></script> 
+     <script src="script.js?v=9"></script> 
 </body> 
 </html>
