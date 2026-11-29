@@ -461,7 +461,7 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     display: none; 
     border: 1px solid var(--executive-dark); 
     overflow: hidden; 
-    margin-top: 10px; 
+    margin-top: 0; 
 }  
 .tour-info-card p { padding: 0 20px; margin: 10px 0 0 0; }  
 .tour-info-card.active { display: block; }  
@@ -1173,10 +1173,36 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
         gap: 30px !important; 
         align-items: start !important; 
     }  
-       
-    #viaha-col-info { grid-column: 1 !important; }  
-    #viaha-col-configurador { display: block !important; grid-column: 2 !important; }  
-    #viaha-col-cotizador { grid-column: 3 !important; }  
+
+    /* MODO TOUR DE 1 DÍA EN PC: Tal como estaba (Col 1: Info | Col 2: Cotiza tu grupo | Col 3: Resumen) */
+    .container.modo-single-activo #viaha-col-info { grid-column: 1 !important; grid-row: 1 !important; }  
+    .container.modo-single-activo #viaha-col-itinerario { display: none !important; }
+    .container.modo-single-activo #viaha-col-configurador { display: block !important; grid-column: 2 !important; grid-row: 1 !important; }  
+    .container.modo-single-activo #viaha-col-cotizador { grid-column: 3 !important; grid-row: 1 !important; }  
+
+    /* MODO CIRCUITO VÍA HÁ EN PC:
+       - Col 1: Galería + Descripción (row 1) y Cotiza tu grupo debajo (row 2)
+       - Col 2: Itinerario del Circuito por Días (span 2 filas)
+       - Col 3: Resumen de Selección + Total + WhatsApp (span 2 filas) */
+    .container.modo-circuito-activo #viaha-col-info { 
+        grid-column: 1 !important; 
+        grid-row: 1 !important; 
+    }
+    .container.modo-circuito-activo #viaha-col-configurador { 
+        display: block !important; 
+        grid-column: 1 !important; 
+        grid-row: 2 !important; 
+        margin-top: -10px !important;
+    }
+    .container.modo-circuito-activo #viaha-col-itinerario { 
+        display: block !important; 
+        grid-column: 2 !important; 
+        grid-row: 1 / span 2 !important; 
+    }
+    .container.modo-circuito-activo #viaha-col-cotizador { 
+        grid-column: 3 !important; 
+        grid-row: 1 / span 2 !important; 
+    }
 
     /* ISOLOGOS LATERALES FLOTANTES ACTIVADOS EN ESCRITORIO */ 
     .decoracion-flotante { display: block !important; z-index: 1 !important; }  
