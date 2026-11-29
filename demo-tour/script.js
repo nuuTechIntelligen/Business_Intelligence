@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Estado Persistente en Circuito + Desglose + Resumen + Apps Script
+ * Versión Estable - Selector de Idioma + Estado Persistente en Circuito + Desglose + Resumen + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -67,7 +67,7 @@ function obtenerEstadoActualConfiguracion() {
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNXsaEpkhCQbpALI6MGvwRxRKb7UjgHjo5IGMtVCgqfdGzGG1OyBM3_h58kNN0G1up/exec';
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 
@@ -486,7 +486,6 @@ function renderizarEstructuraSegunModalidad() {
         htmlAcordeones += `</div><button type="button" class="btn-add-dia-circuito" onclick="agregarDiaCircuito()">➕ Agregar Siguiente Día al Itinerario</button>`;
         if(contenedorCentralAcordeones) contenedorCentralAcordeones.innerHTML = htmlAcordeones;
 
-        // Restaurar la selección exacta guardada en circuitoEstado para cada día
         circuitoEstado.forEach((diaObj, index) => {
             const numDia = index + 1;
             const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${numDia}"]`);
@@ -620,7 +619,6 @@ function agregarDiaCircuito() {
     const llaves = Object.keys(catalogoToursDinamico);
     if (llaves.length === 0) return;
 
-    // Selecciona por defecto un tour distinto al del día anterior si hay variedad
     const ultimoTour = circuitoEstado[circuitoEstado.length - 1]?.tour;
     const siguienteTour = llaves.find(k => k !== ultimoTour) || llaves[0];
     const datosNuevoTour = catalogoToursDinamico[siguienteTour];
@@ -633,7 +631,6 @@ function agregarDiaCircuito() {
 
     renderizarEstructuraSegunModalidad();
 
-    // Abrir automáticamente el nuevo día recién agregado
     document.querySelectorAll('.accordion-item-circuito').forEach(el => el.classList.remove('open'));
     const nuevoDiaNum = circuitoEstado.length;
     const nuevoElemento = document.getElementById('accordion-dia-' + nuevoDiaNum);
@@ -646,7 +643,6 @@ function agregarDiaCircuito() {
 function eliminarDiaCircuito(e, dia) {
     e.stopPropagation(); 
     if (circuitoEstado.length > 2) {
-        // Elimina exactamente el día seleccionado sin perder los demás
         circuitoEstado.splice(dia - 1, 1);
         renderizarEstructuraSegunModalidad();
         actualizarDependenciasFecha(); 
@@ -896,6 +892,19 @@ function cargarBloqueos() {
           .catch(err => console.error("❌ Error en bloqueos:", err));  
 }  
 
+function toggleOtroIdioma(valor) {
+    const wrapperOtro = document.getElementById('wrapper-otro-idioma-global');
+    const inputOtro = document.getElementById('input-otro-idioma-global');
+    if (!wrapperOtro) return;
+
+    if (valor === 'Otro') {
+        wrapperOtro.style.display = 'block';
+        if (inputOtro) inputOtro.focus();
+    } else {
+        wrapperOtro.style.display = 'none';
+    }
+}
+
 function enviarWhatsApp() {  
       const t = traducciones[idiomaActual];  
       const nombre = document.getElementById('nombre-cliente').value.trim();  
@@ -908,8 +917,8 @@ function enviarWhatsApp() {
 
       const total = document.getElementById('total-display').innerText;  
       const precioUnitario = document.getElementById('precio-por-persona').innerText;
-      const r_idioma = document.querySelector('input[name="viaha-idioma-global"]:checked');
-      let idiomaTexto = r_idioma ? r_idioma.value : "Español";
+      const selectIdioma = document.getElementById('select-idioma-global');
+      let idiomaTexto = selectIdioma ? selectIdioma.value : "Español";
       if (idiomaTexto === "Otro") {
           const inputOtro = document.getElementById('input-otro-idioma-global').value.trim();
           idiomaTexto = inputOtro ? `Otro (${inputOtro})` : "Otro (No especificado)";
