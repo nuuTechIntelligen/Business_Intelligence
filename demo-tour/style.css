@@ -492,6 +492,97 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
 .qty-val { font-size: 18px; font-weight: bold; }  
 
 /* ========================================================================== 
+    OCASIÓN ESPECIAL HÍBRIDA (CHECKBOX + SELECT EN PC / CHIPS EN MÓVIL)
+   ========================================================================== */ 
+.ocasion-especial-box {
+    background-color: var(--light-bg);
+    border: 2px solid var(--executive-dark);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin: 14px 0;
+    transition: all 0.25s ease;
+}
+
+.ocasion-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text);
+    margin: 0;
+    user-select: none;
+}
+
+.ocasion-checkbox-label input[type="checkbox"] {
+    width: 20px !important;
+    height: 20px !important;
+    accent-color: var(--turquesa-dark);
+    cursor: pointer;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.ocasion-desplegable {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--turquesa);
+    animation: fadeInOcasion 0.25s ease;
+}
+
+.ocasion-subtexto {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 13.5px;
+    color: var(--text);
+    margin: 0 0 10px 0;
+    line-height: 1.4;
+}
+
+.ocasion-chips-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ocasion-chip {
+    background-color: var(--white);
+    border: 2px solid var(--executive-dark);
+    color: var(--text);
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 7px 13px;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.ocasion-chip.active {
+    background-color: var(--turquesa);
+    border-color: var(--turquesa);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(236, 187, 144, 0.45);
+    transform: translateY(-1px);
+}
+
+/* Visibilidad Responsiva de Ocasión Especial */
+@media (max-width: 849px) {
+    .ocasion-pc-only { display: none; }
+    .ocasion-mobile-only { display: block; }
+}
+
+@media (min-width: 850px) {
+    .ocasion-pc-only { display: block; }
+    .ocasion-mobile-only { display: none; }
+}
+
+@keyframes fadeInOcasion {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ========================================================================== 
     TARJETA DE RESUMEN DE SELECCIÓN EN VIVO
    ========================================================================== */ 
 .resumen-seleccion-card {
@@ -527,6 +618,18 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
 
 .resumen-linea:last-child {
     margin-bottom: 0;
+}
+
+.resumen-ocasion-tag {
+    display: inline-block;
+    background-color: #FFF3E8;
+    border: 1px solid var(--turquesa);
+    color: var(--text);
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 8px;
+    margin-top: 4px;
+    font-size: 13px;
 }
 
 .resumen-dia-item {
