@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Selector Idioma Derecha en Móvil + Modal 100dvh + Carga Paralela + Skeleton + Apps Script
+ * Versión Estable - Validación Paso 1 Móvil + Selector Idioma Derecha + Modal 100dvh + Carga Paralela + Skeleton + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -461,6 +461,64 @@ function cambiarModalidad(tipo, conservarFecha = false) {
 
 function irPaso(paso) {
     if (window.innerWidth < 850) {
+        // VALIDACIÓN ESTRICTA ANTES DE AVANZAR AL PASO 2 EN MÓVIL
+        if (paso === 2 && !restaurandoEstado) {
+            const t = traducciones[idiomaActual] || traducciones.es;
+            const nombreInput = document.getElementById('nombre-cliente');
+            const nombreVal = nombreInput ? nombreInput.value.trim() : "";
+
+            // 1. Validar Nombre
+            if (!nombreVal) {
+                mostrarAlertaViaHa(
+                    t.alert_nombre,
+                    idiomaActual === 'en' ? "Name required" : "Falta tu nombre",
+                    "👤",
+                    "nombre-cliente"
+                );
+                return;
+            }
+
+            // 2. Validar Fecha o Período del Circuito
+            if (!fechaSeleccionada) {
+                mostrarAlertaViaHa(
+                    t.alert_fecha,
+                    idiomaActual === 'en' ? "Select your dates" : "Selecciona las fechas",
+                    "📅"
+                );
+                return;
+            }
+
+            // 3. Validar Idioma "Otro" si fue seleccionado
+            const selectIdioma = document.getElementById('select-idioma-global');
+            if (selectIdioma && selectIdioma.value === 'Otro') {
+                const inputOtroIdioma = document.getElementById('input-otro-idioma-global');
+                if (!inputOtroIdioma || !inputOtroIdioma.value.trim()) {
+                    mostrarAlertaViaHa(
+                        idiomaActual === 'en' ? "Please specify the guide language." : "Por favor, especifica el idioma en el que necesitas tu guía.",
+                        idiomaActual === 'en' ? "Specify language" : "Especifica el idioma",
+                        "🗣️",
+                        "input-otro-idioma-global"
+                    );
+                    return;
+                }
+            }
+
+            // 4. Validar Ocasión Especial "Otro" si está marcada
+            const checkOcasion = document.getElementById('check-ocasion-especial');
+            if (checkOcasion && checkOcasion.checked && ocasionEspecialSeleccionada === 'Otro') {
+                const inputOtraOcasion = document.getElementById('input-otra-ocasion');
+                if (!inputOtraOcasion || !inputOtraOcasion.value.trim()) {
+                    mostrarAlertaViaHa(
+                        idiomaActual === 'en' ? "Please tell us what you are celebrating." : "Por favor, cuéntanos qué ocasión especial celebran.",
+                        idiomaActual === 'en' ? "Special occasion" : "Ocasión especial",
+                        "🎉",
+                        "input-otra-ocasion"
+                    );
+                    return;
+                }
+            }
+        }
+
         document.querySelectorAll('.wizard-step').forEach(el => el.classList.remove('active'));
         document.querySelectorAll(`.wizard-step[data-step="${paso}"]`).forEach(el => el.classList.add('active'));
         
