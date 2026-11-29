@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Persistencia LocalStorage + Nombre y Fecha en Resumen + WhatsApp Completo + Apps Script
+ * Versión Estable - Layout PC Diferenciado (1 Día vs Circuito) + Persistencia + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -17,7 +17,7 @@ let circuitoEstado = []; // Estado persistente por cada día del circuito
 let pasoActual = 1; 
 let elementoEnfocarTrasAlerta = null; 
 let ocasionEspecialSeleccionada = "Cumpleaños"; 
-let restaurandoEstado = false; // Evita sobrescribir localStorage mientras se restaura
+let restaurandoEstado = false; 
 
 // CACHÉ DE BASE DE DATOS E INTERFAZ
 let fechasBloqueadasGlobal = [];
@@ -192,7 +192,6 @@ function obtenerIdiomaGuiaTexto() {
 
 function obtenerFechaFormateadaResumen() {
     if (!fechaSeleccionada) return "Por definir";
-    // Convierte "2026-12-05" o "2026-12-05 to 2026-12-07" a formato legible DD/MM/YYYY
     const formatearParte = (iso) => {
         const partes = iso.trim().split('-');
         if (partes.length === 3) return `${partes[2]}/${partes[1]}/${partes[0]}`;
@@ -384,7 +383,6 @@ function restaurarEstadoPrevio() {
 
     restaurandoEstado = true;
     try {
-        // 1. Restaurar datos personales y contadores
         if (typeof guardado.nombreCliente === 'string') {
             const elNombre = document.getElementById('nombre-cliente');
             if (elNombre) elNombre.value = guardado.nombreCliente;
@@ -414,7 +412,6 @@ function restaurarEstadoPrevio() {
             if (elNi) elNi.innerText = ninos;
         }
 
-        // 2. Restaurar Ocasión Especial
         if (guardado.ocasionActiva) {
             const checkOc = document.getElementById('check-ocasion-especial');
             if (checkOc) {
@@ -430,7 +427,6 @@ function restaurarEstadoPrevio() {
             }
         }
 
-        // 3. Restaurar configuración de Tour de 1 Día y Circuito
         if (guardado.singleTour && catalogoToursDinamico[guardado.singleTour]) {
             singleTourSeleccionado = guardado.singleTour;
             const elTour = document.getElementById('tour-select');
@@ -441,21 +437,17 @@ function restaurarEstadoPrevio() {
         }
 
         if (Array.isArray(guardado.circuitoEstado) && guardado.circuitoEstado.length >= 2) {
-            // Filtrar solo tours válidos que sigan activos en el catálogo
             const validos = guardado.circuitoEstado.filter(d => d && catalogoToursDinamico[d.tour]);
             if (validos.length >= 2) {
                 circuitoEstado = validos;
             }
         }
 
-        // 4. Restaurar fecha antes de inicializar calendario
         fechaSeleccionada = guardado.fechaSeleccionada || "";
 
-        // 5. Aplicar modalidad activa (single o circuit) conservando la fecha restaurada
         const mod = (guardado.modalidadActiva === 'circuit') ? 'circuit' : 'single';
         cambiarModalidad(mod, true);
 
-        // Si había una fecha guardada, asignarla visualmente al flatpickr recién creado
         if (fechaSeleccionada && fp) {
             if (fechaSeleccionada.includes(' to ')) {
                 const fechasArr = fechaSeleccionada.split(' to ').map(f => f.trim());
@@ -674,7 +666,7 @@ function inicializarCalendario(conservarFecha = false) {
                       fechaSeleccionada = "";
                   } 
               }
-              calcular(); // Actualiza el resumen y guarda en localStorage al elegir fecha
+              calcular(); 
               safeGtag('seleccion_fecha_viaje', { 'rango_fechas': fechaSeleccionada, 'modalidad': modalidadActiva });  
           }  
       });  
@@ -687,9 +679,9 @@ function renderizarEstructuraSegunModalidad() {
 
     if (Object.keys(catalogoToursDinamico).length === 0) return;
 
-    if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'block';
-
     if (modalidadActiva === 'single') {
+        // En Tour de 1 Día: mostramos selector superior y personalización debajo del tour
+        if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'block';
         if(contenedorSingleInterno) contenedorSingleInterno.style.display = 'block';
         if(contenedorCentralAcordeones) {
             contenedorCentralAcordeones.style.display = 'none';
@@ -701,6 +693,8 @@ function renderizarEstructuraSegunModalidad() {
         const select = document.getElementById('tour-select');
         if(select) mostrarTarjetaCatalogo(select.value);
     } else {
+        // En Circuito Vía Há: ocultamos el selector superior de Columna 1 y mostramos itinerario en Columna 2
+        if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'none';
         if(contenedorSingleInterno) {
             contenedorSingleInterno.style.display = 'none';
             contenedorSingleInterno.innerHTML = '';
@@ -751,8 +745,6 @@ function renderizarEstructuraSegunModalidad() {
         });
 
         if (circuitoEstado[0]) {
-            const selectTop = document.getElementById('tour-select');
-            if (selectTop) selectTop.value = circuitoEstado[0].tour;
             mostrarTarjetaCatalogo(circuitoEstado[0].tour); 
         }
     }
@@ -773,7 +765,6 @@ function renderizarCamposSingle() {
     if (datos.complementos.length > 0) {
         let stringTituloComplemento = (tour === 'coloradas') ? "✨ Este tour contempla:" : "📍 Personaliza tu Ruta (Elige 1)";
 
-        // Verificar si el complemento guardado pertenece a este tour
         const compValido = datos.complementos.includes(singleComplementoSeleccionado)
             ? singleComplementoSeleccionado
             : datos.complementos[0];
@@ -846,9 +837,6 @@ function cambiarDestinoDiaCircuito(dia, tour) {
         };
     }
 
-    const selectTop = document.getElementById('tour-select');
-    if (selectTop) selectTop.value = tour;
-
     renderizarCamposDiaCircuito(dia, tour);
     mostrarTarjetaCatalogo(tour);
     actualizarLogosDinamicos();
@@ -864,6 +852,12 @@ function toggleAccordion(dia) {
     
     if (!isOpen) {
         item.classList.add('open');
+        // Mostrar en Columna 1 la galería y descripción del destino del día abierto
+        const diaObj = circuitoEstado[dia - 1];
+        if (diaObj && diaObj.tour) {
+            mostrarTarjetaCatalogo(diaObj.tour);
+        }
+
         if (window.innerWidth < 850) {
             setTimeout(() => {
                 const headerOffset = 70; 
@@ -894,9 +888,6 @@ function agregarDiaCircuito() {
     const nuevoDiaNum = circuitoEstado.length;
     const nuevoElemento = document.getElementById('accordion-dia-' + nuevoDiaNum);
     if (nuevoElemento) nuevoElemento.classList.add('open');
-
-    const selectTop = document.getElementById('tour-select');
-    if (selectTop) selectTop.value = siguienteTour;
 
     mostrarTarjetaCatalogo(siguienteTour);
     actualizarDependenciasFecha(); 
@@ -1106,7 +1097,6 @@ function calcular() {
           if (elTipAhorro) elTipAhorro.style.display = 'block';
       }
 
-      // Guardar el estado actual en localStorage para conservarlo al recargar
       guardarEstadoEnNavegador();
 }  
 
