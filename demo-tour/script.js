@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Apps Script + Desglose por Persona / Ahorro + Analítica GA4
+ * Versión Estable - Apps Script + Desglose por Persona / Ahorro + Costo por Día y Resumen en Vivo
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -68,7 +68,7 @@ function obtenerEstadoActualConfiguracion() {
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNXsaEpkhCQbpALI6MGvwRxRKb7UjgHjo5IGMtVCgqfdGzGG1OyBM3_h58kNN0G1up/exec';
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 
@@ -427,8 +427,9 @@ function renderizarEstructuraSegunModalidad() {
             htmlAcordeones += `
                 <div class="accordion-item-circuito ${i === 1 ? 'open' : ''}" id="accordion-dia-${i}">
                     <div class="accordion-header-dia" onclick="toggleAccordion(${i})">
-                        <span>☀️ DÍA ${i} - Configuración de Ruta</span>
-                        <div style="display:flex; align-items:center; gap:10px;">
+                        <span>☀️ DÍA ${i}</span>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span id="precio-dia-header-${i}" class="badge-precio-dia">$0 MXN</span>
                             ${i > 2 ? `<button type="button" class="btn-remove-dia" onclick="eliminarDiaCircuito(event, ${i})">❌ Quitar</button>` : ''}
                             <span class="accordion-indicator-icon">▼</span>
                         </div>
@@ -624,30 +625,75 @@ function calcular() {
       let granTotalCalculado = 0;
       let granTotalSinDescuento = 0;
       const totalPasajeros = adultos + ninos;
+      const contenedorResumen = document.getElementById('resumen-seleccion-contenido');
+      let htmlResumen = "";
 
       if (modalidadActiva === 'single') {
           const select = document.getElementById('tour-select');
           if(!select) return;
           const idTour = select.value;
+          const nombreTourTxt = catalogoToursDinamico[idTour] ? catalogoToursDinamico[idTour].txt : select.options[select.selectedIndex].text;
           const r_comp = document.querySelector('input[name="viaha-complemento"]:checked');
           const compSel = r_comp ? r_comp.value : "Ruta Fija Corrida";
+
+          const checkboxesPlus = document.querySelectorAll('input[name="viaha-plus"]:checked');
+          let plusArr = [];
+          checkboxesPlus.forEach(ch => plusArr.push(ch.value));
+          const plusTxt = plusArr.length > 0 ? plusArr.join(', ') : "Ninguno";
 
           const desglose = obtenerDesgloseTarifa(idTour, compSel, totalPasajeros);
           granTotalCalculado = desglose.totalReal;
           granTotalSinDescuento = desglose.totalSinDescuento;
+
+          // Construir resumen visual para Tour de 1 Día
+          htmlResumen = `
+              <div class="resumen-linea">🌴 <strong>Destino:</strong> ${nombreTourTxt}</div>
+              <div class="resumen-linea">📍 <strong>Ruta:</strong> ${compSel}</div>
+              <div class="resumen-linea">✨ <strong>Pluses:</strong> ${plusTxt}</div>
+              <div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>
+          `;
       } else {
           for (let i = 1; i <= diasCircuitoContador; i++) {
               const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${i}"]`);
               if (selectDia) {
                   const idTourDia = selectDia.value;
+                  const nombreTourDiaTxt = catalogoToursDinamico[idTourDia] ? catalogoToursDinamico[idTourDia].txt : selectDia.options[selectDia.selectedIndex].text;
                   const r_compDia = document.querySelector(`input[name="viaha-complemento-dia-${i}"]:checked`);
                   const compSelDia = r_compDia ? r_compDia.value : "Ruta Fija Corrida";
+
+                  const checksPlusDia = document.querySelectorAll(`input[name="viaha-plus-dia-${i}"]:checked`);
+                  let plusDiaArr = [];
+                  checksPlusDia.forEach(c => plusDiaArr.push(c.value));
+                  const plusDiaTxt = plusDiaArr.length > 0 ? plusDiaArr.join(', ') : "Ninguno";
 
                   const desgloseDia = obtenerDesgloseTarifa(idTourDia, compSelDia, totalPasajeros);
                   granTotalCalculado += desgloseDia.totalReal;
                   granTotalSinDescuento += desgloseDia.totalSinDescuento;
+
+                  // Actualizar etiqueta de precio en el encabezado del acordeón del Día
+                  const badgeDia = document.getElementById(`precio-dia-header-${i}`);
+                  if (badgeDia) {
+                      badgeDia.innerText = `$${desgloseDia.totalReal.toLocaleString()} MXN`;
+                  }
+
+                  // Agregar tarjeta de resumen por día
+                  htmlResumen += `
+                      <div class="resumen-dia-item">
+                          <div class="resumen-dia-top">
+                              <span>☀️ Día ${i}: ${nombreTourDiaTxt}</span>
+                              <span class="resumen-dia-precio">$${desgloseDia.totalReal.toLocaleString()} MXN</span>
+                          </div>
+                          <div class="resumen-dia-detalle">📍 ${compSelDia}</div>
+                          ${plusDiaArr.length > 0 ? `<div class="resumen-dia-detalle">✨ Plus: ${plusDiaTxt}</div>` : ''}
+                      </div>
+                  `;
               }
           }
+          htmlResumen += `<div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>`;
+      }
+
+      if (contenedorResumen) {
+          contenedorResumen.innerHTML = htmlResumen;
       }
 
       // Actualizar Total Principal
