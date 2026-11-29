@@ -22,7 +22,7 @@
 
      <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet"> 
      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"> 
-     <link rel="stylesheet" href="style.css?v=4"> 
+     <link rel="stylesheet" href="style.css?v=5"> 
 
      <!-- Google tag (gtag.js) -->
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
@@ -96,7 +96,7 @@
          
          <div class="grid-layout" id="viaha-grid-layout"> 
               
-             <!-- COLUMNA 1: DESTINO Y GALERÍA -->
+             <!-- COLUMNA 1: DESTINO, GALERÍA Y PERSONALIZA TU RUTA (1 DÍA) -->
              <div class="grid-col-1 wizard-step active" data-step="1" id="viaha-col-info"> 
                  <div id="wrapper-selector-single-fijo" style="margin-bottom: 20px;">
                      <select id="tour-select" class="tour-picker" onchange="actualizarInterfazSingle()">
@@ -110,14 +110,15 @@
                  </div>
 
                  <div id="catalogo-tarjetas-tours"></div>
+
+                 <div id="wrapper-personalizacion-single" style="margin-top: 20px;"></div>
              </div>  
 
-             <!-- COLUMNA 2: CONFIGURACIÓN DE RUTA / ITINERARIO + DATOS DEL GRUPO -->
+             <!-- COLUMNA 2: ITINERARIO CIRCUITO + DATOS DEL GRUPO -->
              <div class="grid-col-1-b wizard-step active" data-step="1" id="viaha-col-configurador">
-                 <div id="wrapper-personalizacion-single" style="margin-bottom: 20px;"></div>
-                 <div id="seccion-personalizacion-tour"></div>
+                 <div id="seccion-personalizacion-tour" style="margin-bottom: 20px;"></div>
 
-                 <div id="bloque-datos-grupo-col2" style="margin-top: 20px;">
+                 <div id="bloque-datos-grupo-col2">
                      <div class="cotizador-header-wrapper"> 
                          <div class="dynamic-tour-logo-container logo-c2"></div> 
                          <h3 class="section-title" data-i18n="titulo_cotizador" style="margin: 0; border:none; padding:0;">Cotiza tu grupo</h3> 
@@ -291,6 +292,6 @@
 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script> 
-     <script src="script.js?v=4"></script> 
+     <script src="script.js?v=5"></script> 
 </body> 
 </html>
