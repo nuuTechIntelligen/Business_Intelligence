@@ -232,10 +232,21 @@
          </div> 
      </div> 
 
+     <!-- MODAL AGENDAR LLAMADA -->
      <div id="modal-agenda" class="modal-agenda-wrapper">
          <div class="modal-agenda-contenido">
              <button type="button" class="btn-cerrar-modal" onclick="cerrarModal()">&times;</button>
              <div id="contenedor-render-agenda"></div>
+         </div>
+     </div>
+
+     <!-- MODAL DE AVISO PERSONALIZADO (REEMPLAZA ALERT NATIVO) -->
+     <div id="modal-alerta-viaha" class="modal-alerta-overlay" onclick="if(event.target === this) cerrarAlertaViaHa()">
+         <div class="modal-alerta-card">
+             <div class="modal-alerta-icono" id="alerta-viaha-icono">✨</div>
+             <h4 class="modal-alerta-titulo" id="alerta-viaha-titulo">Un momento</h4>
+             <p class="modal-alerta-mensaje" id="alerta-viaha-mensaje"></p>
+             <button type="button" class="btn-alerta-ok" onclick="cerrarAlertaViaHa()">Entendido</button>
          </div>
      </div>
 
