@@ -22,7 +22,7 @@
 
      <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet"> 
      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"> 
-     <link rel="stylesheet" href="style.css?v=10"> 
+     <link rel="stylesheet" href="style.css?v=11"> 
 
      <!-- Google tag (gtag.js) -->
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
@@ -72,6 +72,9 @@
 
      <div class="container modo-single-activo" id="viaha-main-container"> 
          <div class="lang-switch-container" id="lang-lista"> 
+             <button type="button" id="btn-quienes-somos" class="btn-agendar-top btn-quienes-top" onclick="abrirQuienesSomos('barra_superior')">
+                 🌿 Quiénes Somos
+             </button>
              <button type="button" id="btn-agendar-llamada" class="btn-agendar-top" onclick="dispararAgendado()">
                  📞 Agendar Llamada
              </button>
@@ -246,9 +249,14 @@
 
                  <div class="sello-sustentable-box">
                      <div class="sello-icon">🌱</div>
-                     <p class="sello-text">
+                     <div class="sello-text">
                          <strong>Compromiso Mexcellent:</strong> Al contratar tu experiencia con Vía Há México, un porcentaje de tu pago se destina directamente al desarrollo sustentable de las comunidades mayas y la preservación de su entorno natural.
-                     </p>
+                         <div style="margin-top: 6px;">
+                             <button type="button" class="btn-link-quienes" onclick="abrirQuienesSomos('compromiso_mexcellent')">
+                                 Conoce nuestra historia y equipo ➔
+                             </button>
+                         </div>
+                     </div>
                  </div>
 
                  <div class="summary-box"> 
@@ -301,10 +309,18 @@
      </div> 
 
      <!-- MODAL AGENDAR LLAMADA -->
-     <div id="modal-agenda" class="modal-agenda-wrapper">
+     <div id="modal-agenda" class="modal-agenda-wrapper" onclick="if(event.target === this) cerrarModal()">
          <div class="modal-agenda-contenido">
              <button type="button" class="btn-cerrar-modal" onclick="cerrarModal()">&times;</button>
              <div id="contenedor-render-agenda"></div>
+         </div>
+     </div>
+
+     <!-- MODAL QUIÉNES SOMOS -->
+     <div id="modal-quienes-somos" class="modal-agenda-wrapper" onclick="if(event.target === this) cerrarQuienesSomos()">
+         <div class="modal-agenda-contenido modal-quienes-card">
+             <button type="button" class="btn-cerrar-modal" onclick="cerrarQuienesSomos()">&times;</button>
+             <div id="contenedor-render-quienes"></div>
          </div>
      </div>
 
@@ -320,6 +336,6 @@
 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script> 
-     <script src="script.js?v=10"></script> 
+     <script src="script.js?v=11"></script> 
 </body> 
 </html>
