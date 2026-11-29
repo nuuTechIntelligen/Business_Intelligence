@@ -716,6 +716,9 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     color: var(--text) !important; 
 } 
 
+/* ========================================================================== 
+    MODALES PERSONALIZADOS (AGENDA Y ALERTAS DE VALIDACIÓN)
+   ========================================================================== */ 
 .modal-agenda-wrapper { 
     position: fixed; 
     top: 0; 
@@ -749,6 +752,92 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     cursor: pointer; 
     color: var(--text); 
 } 
+
+.modal-alerta-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(85, 85, 84, 0.65);
+    backdrop-filter: blur(2px);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.modal-alerta-card {
+    background-color: var(--white);
+    border: 2px solid var(--executive-dark);
+    border-radius: 22px;
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 390px;
+    text-align: center;
+    box-shadow: 0 15px 40px rgba(85, 85, 84, 0.25);
+    animation: popInAlerta 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.modal-alerta-icono {
+    width: 52px;
+    height: 52px;
+    background-color: var(--light-bg);
+    border: 2px solid var(--turquesa);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    margin: 0 auto 12px auto;
+}
+
+.modal-alerta-titulo {
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text);
+    margin: 0 0 8px 0;
+    letter-spacing: 0.5px;
+}
+
+.modal-alerta-mensaje {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.5;
+    margin: 0 0 22px 0;
+}
+
+.btn-alerta-ok {
+    width: 100%;
+    background-color: var(--accent-coral);
+    color: var(--text);
+    border: none;
+    padding: 13px 20px;
+    border-radius: 12px;
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(253, 177, 163, 0.35);
+    transition: all 0.25s ease;
+}
+
+.btn-alerta-ok:hover {
+    background-color: var(--turquesa);
+    transform: translateY(-1px);
+}
+
+@keyframes popInAlerta {
+    0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
 
 .box-personalizacion { 
     background: #ffffff; 
@@ -799,35 +888,6 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     box-sizing: border-box; 
     background-color: var(--light-bg); 
 } 
-
-.inc-no-inc-container { 
-    display: flex; 
-    flex-direction: column; 
-    gap: 15px; 
-    padding: 0 20px; 
-    margin-top: 15px; 
-    border-top: 1px dashed var(--executive-dark); 
-    padding-top: 15px; 
-} 
-@media (min-width: 500px) { .inc-no-inc-container { display: flex; flex-direction: column; gap: 15px; } } 
-.inc-col, .no-inc-col { background: #ffffff; padding: 12px 15px; border-radius: 10px; border: 1px solid #f1eae2; } 
-
-.inc-title, .no-inc-title { 
-    font-size: 16px; 
-    text-transform: uppercase; 
-    font-weight: bold; 
-    margin-bottom: 8px; 
-    letter-spacing: 0.5px; 
-} 
-
-.inc-list, .no-inc-list { 
-    margin: 0; 
-    padding-left: 18px; 
-    font-family: 'Big Shoulders Text', sans-serif; 
-    font-size: 15px; 
-    color: #666; 
-} 
-.inc-list li, .no-inc-list li { margin-bottom: 6px; line-height: 1.3; } 
 
 .sello-sustentable-box { 
     display: flex; 
@@ -892,32 +952,6 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     margin: 18px 0; 
     font-weight: 500; 
     text-align: left; 
-} 
-
-.inc-no-inc-container {  
-    display: flex;  
-    flex-direction: column;  
-    gap: 15px;  
-    padding: 0 20px;  
-    margin-top: 20px; 
-    border-top: 1px dashed var(--executive-dark);  
-    padding-top: 15px;  
-} 
-
-.inc-col, .no-inc-col {  
-    background: #ffffff;  
-    padding: 12px 15px;  
-    border-radius: 10px;  
-    border: 1px solid #f1eae2;  
-    box-shadow: none; 
-} 
-
-.inc-title, .no-inc-title {  
-    font-size: 15px !important; 
-    text-transform: uppercase;  
-    font-weight: bold;  
-    margin-bottom: 8px;  
-    letter-spacing: 0.5px;  
 } 
 
 /* ========================================================================== 
