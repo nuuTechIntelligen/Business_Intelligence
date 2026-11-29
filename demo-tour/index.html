@@ -25,16 +25,14 @@
      <link rel="stylesheet" href="style.css"> 
 
      <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
+     <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
+     <script>
+       window.dataLayer = window.dataLayer || [];
+       function gtag(){dataLayer.push(arguments);}
+       gtag('js', new Date());
 
-  gtag('config', 'G-4GE4DJN4KE');
-</script>
-
-     
+       gtag('config', 'G-4GE4DJN4KE');
+     </script>
 </head> 
 <body> 
 
@@ -44,10 +42,10 @@
              <div class="slide-foto" style="background-image: url('img/portada/Portada2.webp');"></div>
              <div class="slide-foto" style="background-image: url('img/portada/Portada3.webp');"></div>
              <div class="slide-foto" style="background-image: url('img/portada/Portada4.webp');"></div>
-              <div class="slide-foto" style="background-image: url('img/portada/Portada5.webp');"></div>
-              <div class="slide-foto" style="background-image: url('img/portada/Portada6.webp');"></div>
-              <div class="slide-foto" style="background-image: url('img/portada/Portada7.webp');"></div>
-              <div class="slide-foto" style="background-image: url('img/portada/Portada8.webp');"></div>
+             <div class="slide-foto" style="background-image: url('img/portada/Portada5.webp');"></div>
+             <div class="slide-foto" style="background-image: url('img/portada/Portada6.webp');"></div>
+             <div class="slide-foto" style="background-image: url('img/portada/Portada7.webp');"></div>
+             <div class="slide-foto" style="background-image: url('img/portada/Portada8.webp');"></div>
          </div>
          
          <div class="hero-overlay-capa"></div>
@@ -150,7 +148,7 @@
                  </div>
                     
                  <div class="form-group"> 
-                     <label id="label-fecha-dinamica">Fecha del Recorrido</label> 
+                     <label id="label-fecha-dinamica" class="input-label">Fecha del Recorrido</label> 
                      <input type="text" id="fecha-reserva" placeholder="Selecciona una fecha o rango..."> 
                  </div> 
 
@@ -180,6 +178,18 @@
                  </div>
 
                  <div class="summary-box"> 
+                     <div id="desglose-pax-wrapper" class="desglose-pax-container">
+                         <span class="label-pax-unit">Inversión por persona:</span>
+                         <div class="precios-pax-row">
+                             <span id="precio-base-tachado" class="precio-tachado" style="display:none;">$0</span>
+                             <span id="precio-por-persona" class="precio-unitario">$0 MXN</span>
+                         </div>
+                         <div id="badge-ahorro-grupo" class="badge-ahorro" style="display:none;"></div>
+                         <div id="tip-ahorro-grupo" class="tip-ahorro">💡 Agrega más personas para reducir el costo por viajero</div>
+                     </div>
+
+                     <div class="summary-divider"></div>
+
                      <div style="font-size: 14px; opacity: 0.9;">Total Estimado (Servicio Privado):</div> 
                      <div class="total-price" id="total-display">$0 MXN</div> 
                  </div> 
