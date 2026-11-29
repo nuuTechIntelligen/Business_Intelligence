@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Modal Quiénes Somos + Carga Paralela + Skeleton + Persistencia + Apps Script
+ * Versión Estable - Selector Idioma Flotante en Móvil + Modal Quiénes Somos + Carga Paralela + Skeleton + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -148,7 +148,7 @@ function cerrarQuienesSomos() {
     const modal = document.getElementById('modal-quienes-somos');
     const contenedor = document.getElementById('contenedor-render-quienes');
     if (modal) modal.style.display = 'none';
-    if (contenedor) contenedor.innerHTML = ''; // Detiene cualquier video en reproducción al cerrar
+    if (contenedor) contenedor.innerHTML = '';
 }
 
 function moverCarruselQuienes(direccion) {
@@ -513,6 +513,14 @@ function restaurarEstadoPrevio() {
 
     restaurandoEstado = true;
     try {
+        if (guardado.idiomaInterfaz && traducciones[guardado.idiomaInterfaz]) {
+            idiomaActual = guardado.idiomaInterfaz;
+            const selPc = document.getElementById('lang-switch');
+            const selMob = document.getElementById('lang-switch-mobile');
+            if (selPc) selPc.value = idiomaActual;
+            if (selMob) selMob.value = idiomaActual;
+        }
+
         if (typeof guardado.nombreCliente === 'string') {
             const elNombre = document.getElementById('nombre-cliente');
             if (elNombre) elNombre.value = guardado.nombreCliente;
@@ -1284,9 +1292,18 @@ function inicializarSoportesTactiles() {
       });  
 }  
 
-function cambiarIdioma() {  
-      idiomaActual = document.getElementById('lang-switch').value;  
+function cambiarIdioma(nuevoIdioma) {  
+      const selPc = document.getElementById('lang-switch');
+      const selMob = document.getElementById('lang-switch-mobile');
+
+      idiomaActual = nuevoIdioma || (selPc ? selPc.value : 'es');
+      
+      // Sincronizar ambos selectores (PC y Móvil)
+      if (selPc) selPc.value = idiomaActual;
+      if (selMob) selMob.value = idiomaActual;
+
       const t = traducciones[idiomaActual];  
+      if (!t) return;
 
       document.querySelectorAll('[data-i18n]').forEach(el => {  
           const key = el.getAttribute('data-i18n');  
