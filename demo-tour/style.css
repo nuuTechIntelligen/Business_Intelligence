@@ -1,1539 +1,1513 @@
-/**
- * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Validación Paso 1 Móvil + Selector Idioma Derecha + Modal 100dvh + Carga Paralela + Skeleton + Apps Script
- */
-
-// VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
-let adultos = 2;                
-let ninos = 0; 
-let fp = null;                  
-let fechaSeleccionada = ""; 
-let idiomaActual = "es";        
-
-let modalidadActiva = 'single';
-let singleTourSeleccionado = "";
-let singleComplementoSeleccionado = "";
-let circuitoEstado = []; // Estado persistente por cada día del circuito
-let pasoActual = 1; 
-let elementoEnfocarTrasAlerta = null; 
-let ocasionEspecialSeleccionada = "Cumpleaños"; 
-let restaurandoEstado = false; 
-
-// CACHÉ DE BASE DE DATOS E INTERFAZ
-let fechasBloqueadasGlobal = [];
-let catalogoToursDinamico = {}; 
-
-const STORAGE_KEY = 'viaha_cotizador_estado_v1';
-
-// CONTENIDO CONFIGURABLE DE QUIÉNES SOMOS (Listo para parametrizar en Google Sheets)
-const contenidoQuienesSomos = {
-    es: {
-        titulo: "🌿 Quiénes Somos",
-        tipoMedia: "galeria", // Cambia a "video" cuando tengas la URL de YouTube/Vimeo o MP4
-        videoUrl: "", // Ejemplo YouTube embed: "https://www.youtube.com/embed/TU_ID_VIDEO"
-        fotos: [
-            "img/portada/Portada.webp",
-            "img/portada/Portada2.webp",
-            "img/portada/Portada4.webp"
-        ],
-        parrafo1: "Somos <strong>Vía Há México</strong>, un proyecto creado por <strong>Roberto y Romain</strong> con una misión clara: transformar la manera en que descubres la Península de Yucatán, alejándonos del turismo masivo para ofrecer expediciones privadas, auténticas y a tu propio ritmo.",
-        parrafo2: "Combinamos la interpretación cultural de guías federales certificados con <strong>fotografía profesional incluida</strong> en cada recorrido, para que vivas el presente sin preocuparte por la cámara mientras nosotros capturamos tus mejores recuerdos.",
-        pilares: [
-            { icono: "📸", titulo: "Fotografía Pro", desc: "Sesión documental incluida durante toda tu experiencia." },
-            { icono: "🧭", titulo: "100% Privado", desc: "Itinerarios flexibles diseñados a la medida de tu grupo." },
-            { icono: "🌱", titulo: "Impacto Local", desc: "Apoyo directo a comunidades mayas y conservación." }
-        ],
-        btnAgendar: "📞 Conócenos en una Llamada",
-        btnCerrar: "Volver a mi Cotización"
-    },
-    en: {
-        titulo: "🌿 About Us",
-        tipoMedia: "galeria",
-        videoUrl: "",
-        fotos: [
-            "img/portada/Portada.webp",
-            "img/portada/Portada2.webp",
-            "img/portada/Portada4.webp"
-        ],
-        parrafo1: "We are <strong>Vía Há México</strong>, founded by <strong>Roberto and Romain</strong> with a clear mission: transforming the way you explore the Yucatán Peninsula, moving away from mass tourism to craft private, authentic expeditions at your own pace.",
-        parrafo2: "We blend certified cultural guiding with <strong>professional photography included</strong> on every journey, so you can stay present in the moment while we capture your best memories.",
-        pilares: [
-            { icono: "📸", titulo: "Pro Photography", desc: "Documentary photo session included throughout your tour." },
-            { icono: "🧭", titulo: "100% Private", desc: "Flexible itineraries tailored specifically to your group." },
-            { icono: "🌱", titulo: "Local Impact", desc: "Direct support for Mayan communities and nature." }
-        ],
-        btnAgendar: "📞 Meet Us on a Call",
-        btnCerrar: "Back to My Quote"
-    }
-};
-
-let posicionCarruselQuienes = 0;
-
-// OPERACIÓN SEGURA DE ANALÍTICAS
-const safeGtag = (eventName, params) => {
-    try {
-        if (typeof gtag === 'function') {
-            gtag('event', eventName, params);
-        } else {
-            console.warn(`[gtag simulado]: Evento '${eventName}' registrado con parámetros`, params);
-        }
-    } catch (e) {
-        console.error("Error al enviar métricas a Analytics:", e);
-    }
-};
-
-/* ==========================================================================
-   MODAL QUIÉNES SOMOS (VIDEO O GALERÍA + HISTORIA)
-   ========================================================================== */
-function abrirQuienesSomos(origen = 'barra_superior') {
-    const modal = document.getElementById('modal-quienes-somos');
-    const contenedor = document.getElementById('contenedor-render-quienes');
-    if (!modal || !contenedor) return;
-
-    const info = contenidoQuienesSomos[idiomaActual] || contenidoQuienesSomos.es;
-    posicionCarruselQuienes = 0;
-
-    let htmlMedia = "";
-    if (info.tipoMedia === "video" && info.videoUrl) {
-        if (info.videoUrl.endsWith(".mp4")) {
-            htmlMedia = `
-                <div class="quienes-video-wrapper">
-                    <video src="${info.videoUrl}" controls playsinline></video>
-                </div>`;
-        } else {
-            htmlMedia = `
-                <div class="quienes-video-wrapper">
-                    <iframe src="${info.videoUrl}" title="Vía Há México" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                </div>`;
-        }
-    } else if (info.fotos && info.fotos.length > 0) {
-        let slidesHtml = info.fotos.map(src => `<img src="${src}" alt="Equipo Vía Há México">`).join('');
-        htmlMedia = `
-            <div class="carousel-container" style="margin: 15px 0; border: 2px solid var(--executive-dark);">
-                <button type="button" class="carousel-btn prev" onclick="moverCarruselQuienes(-1)">&#10094;</button>
-                <div class="carousel-track" id="track-quienes-somos">
-                    ${slidesHtml}
-                </div>
-                <button type="button" class="carousel-btn next" onclick="moverCarruselQuienes(1)">&#10095;</button>
-            </div>`;
-    }
-
-    let pilaresHtml = info.pilares.map(p => `
-        <div class="quienes-pilar-item">
-            <div class="quienes-pilar-icono">${p.icono}</div>
-            <div class="quienes-pilar-titulo">${p.titulo}</div>
-            <div class="quienes-pilar-desc">${p.desc}</div>
-        </div>
-    `).join('');
-
-    contenedor.innerHTML = `
-        <h3 class="section-title" style="margin-top:0;">${info.titulo}</h3>
-        ${htmlMedia}
-        <p class="quienes-historia-texto">${info.parrafo1}</p>
-        <p class="quienes-historia-texto">${info.parrafo2}</p>
-        <div class="quienes-pilares-grid">
-            ${pilaresHtml}
-        </div>
-        <div class="quienes-acciones-row">
-            <button type="button" class="btn-quienes-secundario" onclick="cerrarQuienesSomos(); dispararAgendado();">${info.btnAgendar}</button>
-            <button type="button" class="btn-whatsapp" style="flex:1; margin-top:0; border:none; cursor:pointer; font-size:18px; padding:13px;" onclick="cerrarQuienesSomos()">${info.btnCerrar}</button>
-        </div>
-    `;
-
-    modal.style.display = 'flex';
-    document.body.style.overflow = 'hidden';
-    safeGtag('apertura_quienes_somos', { 'origen_clic': origen, 'idioma': idiomaActual });
-}
-
-function cerrarQuienesSomos() {
-    const modal = document.getElementById('modal-quienes-somos');
-    const contenedor = document.getElementById('contenedor-render-quienes');
-    if (modal) modal.style.display = 'none';
-    if (contenedor) contenedor.innerHTML = '';
-    document.body.style.overflow = '';
-}
-
-function moverCarruselQuienes(direccion) {
-    const track = document.getElementById('track-quienes-somos');
-    if (!track) return;
-    const imgs = track.querySelectorAll('img');
-    if (imgs.length === 0) return;
-
-    posicionCarruselQuienes += direccion;
-    if (posicionCarruselQuienes >= imgs.length) posicionCarruselQuienes = 0;
-    if (posicionCarruselQuienes < 0) posicionCarruselQuienes = imgs.length - 1;
-
-    track.style.transform = `translateX(${posicionCarruselQuienes * -100}%)`;
-}
-
-/* ==========================================================================
-   PERSISTENCIA DE ESTADO EN LOCALSTORAGE (AL RECARGAR LA PÁGINA)
-   ========================================================================== */
-function guardarEstadoEnNavegador() {
-    if (restaurandoEstado) return;
-    try {
-        const selectTour = document.getElementById('tour-select');
-        const rComp = document.querySelector('input[name="viaha-complemento"]:checked');
-        const nombreInput = document.getElementById('nombre-cliente');
-        const selectIdioma = document.getElementById('select-idioma-global');
-        const inputOtroIdioma = document.getElementById('input-otro-idioma-global');
-        const checkOcasion = document.getElementById('check-ocasion-especial');
-        const inputOtraOcasion = document.getElementById('input-otra-ocasion');
-
-        const estadoGuardar = {
-            modalidadActiva,
-            singleTour: selectTour ? selectTour.value : singleTourSeleccionado,
-            singleComplemento: rComp ? rComp.value : singleComplementoSeleccionado,
-            circuitoEstado,
-            nombreCliente: nombreInput ? nombreInput.value : "",
-            idiomaGuia: selectIdioma ? selectIdioma.value : "Español",
-            otroIdioma: inputOtroIdioma ? inputOtroIdioma.value : "",
-            fechaSeleccionada,
-            adultos,
-            ninos,
-            ocasionActiva: checkOcasion ? checkOcasion.checked : false,
-            ocasionTipo: ocasionEspecialSeleccionada,
-            otraOcasion: inputOtraOcasion ? inputOtraOcasion.value : "",
-            idiomaInterfaz: idiomaActual
-        };
-
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(estadoGuardar));
-    } catch (e) {
-        console.warn("No se pudo guardar en localStorage:", e);
-    }
-}
-
-function cargarEstadoDesdeNavegador() {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return null;
-        return JSON.parse(raw);
-    } catch (e) {
-        console.warn("No se pudo leer localStorage:", e);
-        return null;
-    }
-}
-
-/* ==========================================================================
-   SISTEMA DE AVISOS PERSONALIZADOS (REEMPLAZA ALERT() NATIVO)
-   ========================================================================== */
-function mostrarAlertaViaHa(mensaje, titulo = "Un momento", icono = "✨", idElementoEnfocar = null) {
-    const modal = document.getElementById('modal-alerta-viaha');
-    const elTitulo = document.getElementById('alerta-viaha-titulo');
-    const elMensaje = document.getElementById('alerta-viaha-mensaje');
-    const elIcono = document.getElementById('alerta-viaha-icono');
-
-    if (!modal || !elMensaje) {
-        alert(mensaje);
-        return;
-    }
-
-    if (elTitulo) elTitulo.innerText = titulo;
-    if (elIcono) elIcono.innerText = icono;
-    elMensaje.innerText = mensaje;
-    elementoEnfocarTrasAlerta = idElementoEnfocar;
-
-    modal.style.display = 'flex';
-}
-
-function cerrarAlertaViaHa() {
-    const modal = document.getElementById('modal-alerta-viaha');
-    if (modal) modal.style.display = 'none';
-
-    if (elementoEnfocarTrasAlerta) {
-        const target = document.getElementById(elementoEnfocarTrasAlerta);
-        if (target) {
-            setTimeout(() => target.focus(), 100);
-        }
-        elementoEnfocarTrasAlerta = null;
-    }
-}
-
-/* ==========================================================================
-   LÓGICA DE OCASIÓN ESPECIAL HÍBRIDA (CHECKBOX + SELECT PC / CHIPS MÓVIL)
-   ========================================================================== */
-function toggleOcasionEspecial() {
-    const check = document.getElementById('check-ocasion-especial');
-    const contenedor = document.getElementById('ocasion-contenido-desplegable');
-    if (!check || !contenedor) return;
-
-    if (check.checked) {
-        contenedor.style.display = 'block';
-    } else {
-        contenedor.style.display = 'none';
-    }
-    calcular();
-}
-
-function seleccionarOcasion(valor) {
-    ocasionEspecialSeleccionada = valor;
-
-    const selectPc = document.getElementById('select-ocasion-pc');
-    if (selectPc && selectPc.value !== valor) {
-        selectPc.value = valor;
-    }
-
-    document.querySelectorAll('.ocasion-chip').forEach(chip => {
-        if (chip.getAttribute('data-val') === valor) {
-            chip.classList.add('active');
-        } else {
-            chip.classList.remove('active');
-        }
-    });
-
-    const wrapperOtra = document.getElementById('wrapper-otra-ocasion');
-    const inputOtra = document.getElementById('input-otra-ocasion');
-    if (wrapperOtra) {
-        if (valor === 'Otro') {
-            wrapperOtra.style.display = 'block';
-            if (inputOtra && !restaurandoEstado) inputOtra.focus();
-        } else {
-            wrapperOtra.style.display = 'none';
-        }
-    }
-
-    calcular();
-}
-
-function obtenerTextoOcasionEspecial() {
-    const check = document.getElementById('check-ocasion-especial');
-    if (!check || !check.checked) return "";
-
-    if (ocasionEspecialSeleccionada === 'Otro') {
-        const inputOtra = document.getElementById('input-otra-ocasion');
-        const textoLibre = inputOtra ? inputOtra.value.trim() : "";
-        return textoLibre ? `Otra ocasión (${textoLibre})` : "Otra ocasión especial";
-    }
-    return ocasionEspecialSeleccionada;
-}
-
-function obtenerIdiomaGuiaTexto() {
-    const selectIdioma = document.getElementById('select-idioma-global');
-    let idiomaTexto = selectIdioma ? selectIdioma.value : "Español";
-    if (idiomaTexto === "Otro") {
-        const inputOtro = document.getElementById('input-otro-idioma-global');
-        const valOtro = inputOtro ? inputOtro.value.trim() : "";
-        idiomaTexto = valOtro ? `Otro (${valOtro})` : "Otro (Por definir)";
-    }
-    return idiomaTexto;
-}
-
-function obtenerFechaFormateadaResumen() {
-    if (!fechaSeleccionada) return "Por definir";
-    const formatearParte = (iso) => {
-        const partes = iso.trim().split('-');
-        if (partes.length === 3) return `${partes[2]}/${partes[1]}/${partes[0]}`;
-        return iso;
-    };
-    if (fechaSeleccionada.includes(' to ')) {
-        const [inicio, fin] = fechaSeleccionada.split(' to ');
-        return `Del ${formatearParte(inicio)} al ${formatearParte(fin)}`;
-    }
-    if (fechaSeleccionada.includes(' a ')) {
-        const [inicio, fin] = fechaSeleccionada.split(' a ');
-        return `Del ${formatearParte(inicio)} al ${formatearParte(fin)}`;
-    }
-    return formatearParte(fechaSeleccionada);
-}
-
-// Captura de estado actual completo para Looker Studio
-function obtenerEstadoActualConfiguracion() {
-    let tourSel = "";
-    let rutaSel = "";
-
-    if (modalidadActiva === 'single') {
-        const select = document.getElementById('tour-select');
-        tourSel = select ? select.options[select.selectedIndex].text : "N/A";
-        const r_comp = document.querySelector('input[name="viaha-complemento"]:checked');
-        rutaSel = r_comp ? r_comp.value : "Ruta Fija Corrida";
-    } else {
-        tourSel = "Circuito Vía Há (Multi-Días)";
-        let itinerarioResumen = [];
-        circuitoEstado.forEach((diaObj, idx) => {
-            const numDia = idx + 1;
-            const datosTour = catalogoToursDinamico[diaObj.tour];
-            const tourDiaTxt = datosTour ? datosTour.txt.toUpperCase() : diaObj.tour;
-            const compSelDia = diaObj.complemento || "Ruta Fija Corrida";
-            itinerarioResumen.push(`Día ${numDia}: ${tourDiaTxt} (${compSelDia})`);
-        });
-        rutaSel = itinerarioResumen.join(' | ');
-    }
-    return { 
-        tour: tourSel, 
-        ruta: rutaSel
-    };
-}
-
-// ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
-const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
-const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
-
-const posicionesCarrusel = { cenotes: 0, chichen: 0, coloradas: 0, uxmal: 0, celestun: 0, campeche: 0 }; 
-const intervalosCarrusel = { cenotes: null, chichen: null, coloradas: null, uxmal: null, celestun: null, campeche: null }; 
-
-const traducciones = { 
-      es: { 
-          hero_title: "VIA HA' MÉXICO", hero_badge: "✨ Sumérgete al Mayab", pregunta_tour: "¿Qué paraíso quieres visitar hoy?", tour_cenotes: "SUMERGETE A CENOTES", tour_chichen: "Chichén Itzá", tour_coloradas: "Coloradas Tour Day", tour_uxmal: "Uxmal", tour_celestun: "Celestún", tour_campeche: "Campeche",
-          titulo_cotizador: "Cotiza tu grupo", label_nombre: "Nombre", ph_nombre: "Escribe tu nombre completo...", label_fecha: "Fecha del Recorrido", ph_fecha: "Selecciona una fecha o rango...", label_adultos: "Adultos", label_ninos: "Niños (-12 años)", total_estimado: "Total Estimado (Servicio Privado):", btn_reservar: "Reservar por WhatsApp", alert_nombre: "Por favor, ingresa tu nombre completo para personalizar tu cotización.", alert_fecha: "Por favor, selecciona una fecha disponible para tu recorrido.", 
-          wa_saludo: "¡Hola! Me interesa reservar con *VÍA HA' MÉXICO*:\n\n", wa_nombre: "👤 *Nombre:*", wa_tour: "🌴 *Tour:*", wa_fecha: "📅 *Fecha o Período:*", wa_adultos: "👥 *Adultos:*", wa_ninos: "👶 *Niños:*", wa_total: "💰 *Total estimado:*", wa_pregunta: "¿Tienen disponibilidad para estas condiciones?"
-      }, 
-      en: { 
-          hero_title: "VIA HA' MÉXICO", hero_badge: "✨ Immerse yourself in the Mayab", pregunta_tour: "What paradise do you want to visit today?", tour_cenotes: "Cenotes Tour", tour_chichen: "Chichen Itza", tour_coloradas: "Coloradas Tour Day", tour_uxmal: "Uxmal", tour_celestun: "Celestun", tour_campeche: "Campeche",
-          titulo_cotizador: "Quote your group", label_nombre: "Name", ph_nombre: "Enter your full name...", label_fecha: "Tour Date", ph_fecha: "Select a date or range...", label_adultos: "Adultos", label_ninos: "Children (Under 12)", total_estimado: "Estimated Total (Private Service):", btn_reservar: "Book via WhatsApp", alert_nombre: "Please enter your full name to customize your quote.", alert_fecha: "Please select an available date.", 
-          wa_saludo: "Hello! I am interested in booking with *VÍA HA' MÉXICO*:\n\n", wa_nombre: "👤 *Name:*", wa_tour: "🌴 *Tour:*", wa_fecha: "📅 *Dates:*", wa_adultos: "👥 *Adults:*", wa_ninos: "👶 *Children:*", wa_total: "💰 *Estimated Total:*", wa_pregunta: "Do you have availability for these conditions?"
-      } 
-}; 
-
-/* ==========================================================================
-   GESTIÓN DE ESTADO PERSISTENTE DEL CIRCUITO
-   ========================================================================== */
-function inicializarEstadoCircuitoSiVacio() {
-    const llaves = Object.keys(catalogoToursDinamico);
-    if (llaves.length === 0) return;
-
-    if (circuitoEstado.length < 2) {
-        const tour1 = llaves[0];
-        const tour2 = llaves[1] || llaves[0];
-        circuitoEstado = [
-            {
-                tour: tour1,
-                complemento: catalogoToursDinamico[tour1].complementos[0] || "Ruta Fija Corrida"
-            },
-            {
-                tour: tour2,
-                complemento: catalogoToursDinamico[tour2].complementos[0] || "Ruta Fija Corrida"
-            }
-        ];
-    }
-}
-
-function actualizarComplementoDiaCircuito(dia, valorComplemento) {
-    const idx = dia - 1;
-    if (circuitoEstado[idx]) {
-        circuitoEstado[idx].complemento = valorComplemento;
-    }
-    actualizarDependenciasFecha();
-}
-
-/* ==========================================================================
-   FUNCIONES DE INTERFAZ PRINCIPALES 
-   ========================================================================== */
-function cambiarModalidad(tipo, conservarFecha = false) {
-    try {
-        modalidadActiva = tipo;
-        
-        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-        const mainContainer = document.getElementById('viaha-main-container');
-
-        if (tipo === 'single') {
-            const tabSingle = document.getElementById('tab-single');
-            if (tabSingle) tabSingle.classList.add('active');
-            const lblFecha = document.getElementById('label-fecha-dinamica');
-            if (lblFecha) lblFecha.innerText = "Fecha del Recorrido";
-            if (mainContainer) {
-                mainContainer.classList.remove('modo-circuito-activo'); 
-                mainContainer.classList.add('modo-single-activo'); 
-            }
-        } else {
-            const tabCircuit = document.getElementById('tab-circuit');
-            if (tabCircuit) tabCircuit.classList.add('active');
-            const lblFecha = document.getElementById('label-fecha-dinamica');
-            if (lblFecha) lblFecha.innerText = "Período del Circuito (Fechas)";
-            if (mainContainer) {
-                mainContainer.classList.add('modo-circuito-activo');    
-                mainContainer.classList.remove('modo-single-activo'); 
-            }
-            inicializarEstadoCircuitoSiVacio();
-            if (!restaurandoEstado) irPaso(1); 
-        }
-        
-        renderizarEstructuraSegunModalidad();
-        actualizarDependenciasFecha(conservarFecha); 
-
-        if (!restaurandoEstado) {
-            safeGtag('cambio_modalidad_cotizador', { 'modalidad_activa': tipo });
-        }
-    } catch (err) {
-        console.error("⚠️ Error controlado en cambiarModalidad:", err.message);
-    }
-}
-
-function irPaso(paso) {
-    if (window.innerWidth < 850) {
-        // VALIDACIÓN ESTRICTA ANTES DE AVANZAR AL PASO 2 EN MÓVIL
-        if (paso === 2 && !restaurandoEstado) {
-            const t = traducciones[idiomaActual] || traducciones.es;
-            const nombreInput = document.getElementById('nombre-cliente');
-            const nombreVal = nombreInput ? nombreInput.value.trim() : "";
-
-            // 1. Validar Nombre
-            if (!nombreVal) {
-                mostrarAlertaViaHa(
-                    t.alert_nombre,
-                    idiomaActual === 'en' ? "Name required" : "Falta tu nombre",
-                    "👤",
-                    "nombre-cliente"
-                );
-                return;
-            }
-
-            // 2. Validar Fecha o Período del Circuito
-            if (!fechaSeleccionada) {
-                mostrarAlertaViaHa(
-                    t.alert_fecha,
-                    idiomaActual === 'en' ? "Select your dates" : "Selecciona las fechas",
-                    "📅"
-                );
-                return;
-            }
-
-            // 3. Validar Idioma "Otro" si fue seleccionado
-            const selectIdioma = document.getElementById('select-idioma-global');
-            if (selectIdioma && selectIdioma.value === 'Otro') {
-                const inputOtroIdioma = document.getElementById('input-otro-idioma-global');
-                if (!inputOtroIdioma || !inputOtroIdioma.value.trim()) {
-                    mostrarAlertaViaHa(
-                        idiomaActual === 'en' ? "Please specify the guide language." : "Por favor, especifica el idioma en el que necesitas tu guía.",
-                        idiomaActual === 'en' ? "Specify language" : "Especifica el idioma",
-                        "🗣️",
-                        "input-otro-idioma-global"
-                    );
-                    return;
-                }
-            }
-
-            // 4. Validar Ocasión Especial "Otro" si está marcada
-            const checkOcasion = document.getElementById('check-ocasion-especial');
-            if (checkOcasion && checkOcasion.checked && ocasionEspecialSeleccionada === 'Otro') {
-                const inputOtraOcasion = document.getElementById('input-otra-ocasion');
-                if (!inputOtraOcasion || !inputOtraOcasion.value.trim()) {
-                    mostrarAlertaViaHa(
-                        idiomaActual === 'en' ? "Please tell us what you are celebrating." : "Por favor, cuéntanos qué ocasión especial celebran.",
-                        idiomaActual === 'en' ? "Special occasion" : "Ocasión especial",
-                        "🎉",
-                        "input-otra-ocasion"
-                    );
-                    return;
-                }
-            }
-        }
-
-        document.querySelectorAll('.wizard-step').forEach(el => el.classList.remove('active'));
-        document.querySelectorAll(`.wizard-step[data-step="${paso}"]`).forEach(el => el.classList.add('active'));
-        
-        const dot1 = document.getElementById('dot-1');
-        const dot2 = document.getElementById('dot-2');
-        const line1 = document.getElementById('line-1');
-
-        if (paso === 1) {
-            if (dot1) { dot1.classList.add('active'); dot1.classList.remove('completed'); dot1.innerHTML = '1'; }
-            if (dot2) { dot2.classList.remove('active', 'completed'); }
-            if (line1) { line1.classList.remove('completed-line'); }
-        } else if (paso === 2) {
-            if (dot1) { dot1.classList.remove('active'); dot1.classList.add('completed'); dot1.innerHTML = '✓'; }
-            if (dot2) { dot2.classList.add('active'); } 
-            if (line1) { line1.classList.add('completed-line'); }
-        }
-        
-        const mainCont = document.getElementById('viaha-main-container');
-        if (mainCont) {
-            const topPos = mainCont.offsetTop;
-            window.scrollTo({ top: topPos - 20, behavior: 'smooth' });
-        }
-        pasoActual = paso;
-
-        safeGtag('cambio_paso_wizard', { 'paso_actual': paso });
-    }
-}
-
-async function inicializarSistema() {  
-      while (typeof flatpickr === 'undefined') {  
-          await new Promise(resolve => setTimeout(resolve, 100));  
-      }  
-      try {          
-          await Promise.all([
-              cargarBloqueos(),
-              descargarYProcesarCatalogo()
-          ]);
-          const inputFecha = document.getElementById('fecha-reserva');
-          if (inputFecha) inputFecha.placeholder = "Selecciona una fecha o rango...";
-          restaurarEstadoPrevio();
-      } catch (error) {  
-          console.error("❌ Error Crítico en inicialización:", error.message);  
-      }  
+/* VARIABLES GLOBALES REEMPLAZADAS CON LA PALETA OFICIAL VÍA HÁ */ 
+:root {  
+    --turquesa: #ECBB90;         /* Color Principal 1 (Arena) */  
+    --turquesa-dark: #555554;    /* Neutro Textos e Iconos (Gris Oscuro) */  
+    --white: #ffffff;  
+    --text: #555554;             /* Color de texto base del manual */  
+    --light-bg: #F9F4EE;         /* Neutro Fondos (Crema Suave) */  
+    --executive-dark: #BEDFCA;   /* Color Principal 2 (Agua/Menta) */  
+    --accent-coral: #FDB1A3;     /* Color de Acento (Coral/Flamingo) */ 
 }  
 
-function restaurarEstadoPrevio() {
-    const guardado = cargarEstadoDesdeNavegador();
-    if (!guardado) {
-        actualizarDependenciasFecha(false);
-        return;
-    }
-
-    restaurandoEstado = true;
-    try {
-        if (guardado.idiomaInterfaz && traducciones[guardado.idiomaInterfaz]) {
-            idiomaActual = guardado.idiomaInterfaz;
-            const selPc = document.getElementById('lang-switch');
-            const selMob = document.getElementById('lang-switch-mobile');
-            if (selPc) selPc.value = idiomaActual;
-            if (selMob) selMob.value = idiomaActual;
-        }
-
-        if (typeof guardado.nombreCliente === 'string') {
-            const elNombre = document.getElementById('nombre-cliente');
-            if (elNombre) elNombre.value = guardado.nombreCliente;
-        }
-
-        if (guardado.idiomaGuia) {
-            const elIdioma = document.getElementById('select-idioma-global');
-            if (elIdioma) {
-                elIdioma.value = guardado.idiomaGuia;
-                toggleOtroIdioma(guardado.idiomaGuia);
-            }
-            if (guardado.idiomaGuia === 'Otro' && guardado.otroIdioma) {
-                const elOtroIdioma = document.getElementById('input-otro-idioma-global');
-                if (elOtroIdioma) elOtroIdioma.value = guardado.otroIdioma;
-            }
-        }
-
-        if (typeof guardado.adultos === 'number' && guardado.adultos >= 2) {
-            adultos = guardado.adultos;
-            const elAd = document.getElementById('qty-adultos');
-            if (elAd) elAd.innerText = adultos;
-        }
-
-        if (typeof guardado.ninos === 'number' && guardado.ninos >= 0) {
-            ninos = guardado.ninos;
-            const elNi = document.getElementById('qty-ninos');
-            if (elNi) elNi.innerText = ninos;
-        }
-
-        if (guardado.ocasionActiva) {
-            const checkOc = document.getElementById('check-ocasion-especial');
-            if (checkOc) {
-                checkOc.checked = true;
-                toggleOcasionEspecial();
-            }
-            if (guardado.ocasionTipo) {
-                seleccionarOcasion(guardado.ocasionTipo);
-            }
-            if (guardado.ocasionTipo === 'Otro' && guardado.otraOcasion) {
-                const elOtraOc = document.getElementById('input-otra-ocasion');
-                if (elOtraOc) elOtraOc.value = guardado.otraOcasion;
-            }
-        }
-
-        if (guardado.singleTour && catalogoToursDinamico[guardado.singleTour]) {
-            singleTourSeleccionado = guardado.singleTour;
-            const elTour = document.getElementById('tour-select');
-            if (elTour) elTour.value = guardado.singleTour;
-        }
-        if (guardado.singleComplemento) {
-            singleComplementoSeleccionado = guardado.singleComplemento;
-        }
-
-        if (Array.isArray(guardado.circuitoEstado) && guardado.circuitoEstado.length >= 2) {
-            const validos = guardado.circuitoEstado.filter(d => d && catalogoToursDinamico[d.tour]);
-            if (validos.length >= 2) {
-                circuitoEstado = validos;
-            }
-        }
-
-        fechaSeleccionada = guardado.fechaSeleccionada || "";
-
-        const mod = (guardado.modalidadActiva === 'circuit') ? 'circuit' : 'single';
-        cambiarModalidad(mod, true);
-
-        if (fechaSeleccionada && fp) {
-            if (fechaSeleccionada.includes(' to ')) {
-                const fechasArr = fechaSeleccionada.split(' to ').map(f => f.trim());
-                fp.setDate(fechasArr, false);
-            } else {
-                fp.setDate(fechaSeleccionada, false);
-            }
-        }
-
-    } catch (e) {
-        console.warn("Error al restaurar estado:", e);
-    } finally {
-        restaurandoEstado = false;
-        calcular();
-    }
-}
-
-async function descargarYProcesarCatalogo() {
-    try {
-        const respuesta = await fetch(API_CATALOGO);
-        const filas = await respuesta.json();
-        
-        const hoy = new Date().toISOString().split('T')[0];
-        const selectHTML = document.getElementById('tour-select');
-        const contenedorTarjetas = document.getElementById('catalogo-tarjetas-tours');
-        
-        let opcionesSelect = "";
-        let htmlTarjetasDinamicas = "";
-        catalogoToursDinamico = {};
-
-        filas.forEach(fila => {
-            if (fila.estado !== 'activo') return;
-            if (fila.fecha_inicio && fila.fecha_inicio !== 'siempre' && hoy < fila.fecha_inicio) return;
-            if (fila.fecha_fin && fila.fecha_fin !== 'siempre' && hoy > fila.fecha_fin) return;
-
-            const id = fila.id_tour.trim();
-            
-            const complementosArr = fila.complementos ? fila.complementos.split('|').map(s => s.trim()) : [];
-            const imagenesArr = fila.imagenes ? fila.imagenes.split('|').map(s => s.trim()) : []; 
-            
-            const precios2 = fila.precios_pax_2 ? fila.precios_pax_2.split('|').map(s => parseFloat(s.trim())) : [];
-            const precios3 = fila.precios_pax_3 ? fila.precios_pax_3.split('|').map(s => parseFloat(s.trim())) : [];
-            const precios4 = fila.precios_pax_4 ? fila.precios_pax_4.split('|').map(s => parseFloat(s.trim())) : [];
-
-            let estructuraTarifariaMapeada = {};
-            if (complementosArr.length > 0) {
-                complementosArr.forEach((comp, index) => {
-                    estructuraTarifariaMapeada[comp] = {
-                        2: precios2[index] || 0,
-                        3: precios3[index] || 0,
-                        4: precios4[index] || 0
-                    };
-                });
-            } else {
-                estructuraTarifariaMapeada["Ruta Fija Corrida"] = { 2: precios2[0] || 0, 3: precios3[0] || 0, 4: precios4[0] || 0 };
-            }
-
-            const factorAlta = fila.factor_alta ? parseFloat(fila.factor_alta.trim()) : 1.0;
-            const inicioAlta = fila.inicio_alta ? fila.inicio_alta.trim() : "";
-            const finAlta = fila.fin_alta ? fila.fin_alta.trim() : "";
-
-            const descFila = (fila.descripcion && fila.descripcion.trim() !== "") ? fila.descripcion.trim() : "";
-
-            catalogoToursDinamico[id] = {
-                complementos: complementosArr,
-                txt: fila.nombre_tour.trim(),
-                cat: fila.categoria.trim(),
-                tarifas: estructuraTarifariaMapeada,
-                estacionalidad: { factor: factorAlta, inicio: inicioAlta, fin: finAlta }
-            };
-
-            opcionesSelect += `<option value="${id}">${fila.nombre_tour.trim().toUpperCase()}</option>`;
-
-            let htmlImagenesCarrusel = "";
-            imagenesArr.forEach(img => {
-                htmlImagenesCarrusel += `<img src="img/${id}/${img}" alt="${fila.nombre_tour.trim()}" class="tour-card-img">`;
-            });
-
-            let htmlBloqueDescripcion = descFila !== "" ? `<div class="tour-main-description">${descFila}</div>` : "";
-
-            htmlTarjetasDinamicas += `
-                <div id="info-${id}" class="tour-info-card"> 
-                    <div class="carousel-container"> 
-                        <button type="button" class="carousel-btn prev" onclick="moverCarrusel('${id}', -1)">&#10094;</button> 
-                        <div class="carousel-track" id="track-${id}"> 
-                            ${htmlImagenesCarrusel}
-                        </div> 
-                        <button type="button" class="carousel-btn next" onclick="moverCarrusel('${id}', 1)">&#10095;</button> 
-                    </div> 
-                    <div class="tour-title-wrapper"> 
-                        <div class="dynamic-tour-logo-container logo-c1"></div> 
-                        <h3 class="section-title">${fila.nombre_tour.trim()}</h3> 
-                    </div> 
-                    ${htmlBloqueDescripcion} 
-                </div>`;
-        });
-
-        if (selectHTML) selectHTML.innerHTML = opcionesSelect;
-        if (contenedorTarjetas) contenedorTarjetas.innerHTML = htmlTarjetasDinamicas;
-
-        inicializarEstadoCircuitoSiVacio();
-        inicializarSoportesTactiles();
-        renderizarEstructuraSegunModalidad();
-
-    } catch (error) {
-        console.error("❌ Error en Catálogo Dinámico:", error);
-    }
-}
-
-function obtenerDesgloseTarifa(tour, complemento, pasajeros) {
-    const datosTour = catalogoToursDinamico[tour];
-    if (!datosTour || !datosTour.tarifas) return { totalReal: 0, totalSinDescuento: 0 };
-    
-    const combinacion = datosTour.tarifas[complemento] || datosTour.tarifas["Ruta Fija Corrida"];
-    if (!combinacion) return { totalReal: 0, totalSinDescuento: 0 };
-
-    const tarifaBasePorPersona = combinacion[2] / 2;
-    let totalSinDescuento = tarifaBasePorPersona * pasajeros;
-    let precioBaseCalculado = 0;
-
-    if (pasajeros <= 2) {
-        precioBaseCalculado = combinacion[2]; 
-        totalSinDescuento = combinacion[2];
-    } else {
-        let rangoKey = (pasajeros === 3) ? 3 : 4;
-        precioBaseCalculado = pasajeros * combinacion[rangoKey];
-    }
-
-    const hoyDate = new Date().toISOString().split('T')[0];
-
-    if (datosTour.estacionalidad) {
-        const est = datosTour.estacionalidad;
-        if (est.inicio && est.fin && est.factor > 1.0) {
-            if (hoyDate >= est.inicio && hoyDate <= est.fin) {
-                precioBaseCalculado = Math.round(precioBaseCalculado * est.factor);
-                totalSinDescuento = Math.round(totalSinDescuento * est.factor);
-            }
-        }
-    }
-
-    return { 
-        totalReal: precioBaseCalculado, 
-        totalSinDescuento: Math.round(totalSinDescuento) 
-    };
-}
-
-function actualizarDependenciasFecha(conservarFecha = false) {
-    calcular(); 
-    inicializarCalendario(conservarFecha); 
-    
-    if (!restaurandoEstado) {
-        const estado = obtenerEstadoActualConfiguracion();
-        safeGtag('cambio_configuracion_ruta', {
-            'tour_nombre': estado.tour,
-            'ruta_complemento': estado.ruta
-        });
-    }
-}
-
-function inicializarCalendario(conservarFecha = false) {  
-      const campoFecha = document.getElementById('fecha-reserva');  
-      if (!campoFecha) return;  
-      
-      let diasRequeridos = modalidadActiva === 'circuit' ? circuitoEstado.length : 1;
-
-      if (modalidadActiva === 'single') {
-          const select = document.getElementById('tour-select');
-          if (select && select.value === 'campeche') {
-              const r_comp = document.querySelector('input[name="viaha-complemento"]:checked');
-              if (r_comp && r_comp.value === "Tour de 2 dias") {
-                  diasRequeridos = 2; 
-              }
-          }
-      } else {
-          circuitoEstado.forEach(diaObj => {
-              if (diaObj.tour === 'campeche' && diaObj.complemento === "Tour de 2 dias") {
-                  diasRequeridos++;
-              }
-          });
-      }
-
-      const modoCalendario = diasRequeridos > 1 ? "range" : "single";
-
-      if (fp) {
-          fp.destroy();
-          if (!conservarFecha) {
-              document.getElementById('fecha-reserva').value = ""; 
-              fechaSeleccionada = "";
-          }
-      }   
-
-      fp = flatpickr(campoFecha, {  
-          locale: "es", 
-          mode: modoCalendario, 
-          minDate: "today", 
-          dateFormat: "Y-m-d", 
-          altInput: true, 
-          altFormat: "d/m/Y", 
-          altInputClass: "flatpickr-input", 
-          disableMobile: true, 
-          disable: fechasBloqueadasGlobal, 
-          onChange: function(selectedDates, dateStr) {  
-              fechaSeleccionada = dateStr;  
-              
-              if (modoCalendario === 'range' && selectedDates.length === 2) {
-                  const milisegundosPorDia = 24 * 60 * 60 * 1000;
-                  const diasRealesSeleccionados = Math.round(Math.abs((selectedDates[1] - selectedDates[0]) / milisegundosPorDia)) + 1;
-                  
-                  if (diasRealesSeleccionados !== diasRequeridos) {
-                      mostrarAlertaViaHa(
-                          `Tu itinerario está configurado para exactamente ${diasRequeridos} días. Por favor, selecciona un rango de exactamente ${diasRequeridos} días en el calendario.`,
-                          "Revisa las fechas",
-                          "📅"
-                      );
-                      fp.clear();
-                      fechaSeleccionada = "";
-                  } 
-              }
-              calcular(); 
-              safeGtag('seleccion_fecha_viaje', { 'rango_fechas': fechaSeleccionada, 'modalidad': modalidadActiva });  
-          }  
-      });  
+body {  
+    font-family: 'Big Shoulders Text', sans-serif;  
+    font-weight: 600; 
+    margin: 0; 
+    padding: 0;  
+    background-color: var(--light-bg);  
+    color: var(--text);  
+    line-height: 1.5;  
+    font-size: 19px;  
 }  
 
-function renderizarEstructuraSegunModalidad() {
-    const contenedorSuperiorSelector = document.getElementById('wrapper-selector-single-fijo');
-    const contenedorCentralAcordeones = document.getElementById('seccion-personalizacion-tour');
-    const contenedorSingleInterno = document.getElementById('wrapper-personalizacion-single');
+/* ========================================================================== 
+    SKELETON LOADERS (PANTALLA DE CARGA ANIMADA ESTILO VÍA HÁ)
+   ========================================================================== */ 
+.skeleton-box {
+    display: block;
+    background: linear-gradient(
+        90deg,
+        #EFE7DD 25%,
+        #F9F4EE 50%,
+        #EFE7DD 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmerViaHa 1.4s infinite ease-in-out;
+    border-radius: 8px;
+}
 
-    if (Object.keys(catalogoToursDinamico).length === 0) return;
+@keyframes shimmerViaHa {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
 
-    if (modalidadActiva === 'single') {
-        if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'block';
-        if(contenedorSingleInterno) contenedorSingleInterno.style.display = 'block';
-        if(contenedorCentralAcordeones) {
-            contenedorCentralAcordeones.style.display = 'none';
-            contenedorCentralAcordeones.innerHTML = '';
-        }
-        
-        renderizarCamposSingle();
-        
-        const select = document.getElementById('tour-select');
-        if(select) mostrarTarjetaCatalogo(select.value);
-    } else {
-        if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'none';
-        if(contenedorSingleInterno) {
-            contenedorSingleInterno.style.display = 'none';
-            contenedorSingleInterno.innerHTML = '';
-        }
-        if(contenedorCentralAcordeones) contenedorCentralAcordeones.style.display = 'block';
-        
-        inicializarEstadoCircuitoSiVacio();
+.skeleton-card-wrapper {
+    background: var(--light-bg);
+    border: 1px solid var(--executive-dark);
+    border-radius: 16px;
+    overflow: hidden;
+    padding-bottom: 20px;
+}
 
-        let htmlAcordeones = `<label class="section-title" style="margin-bottom:15px; display:block;">🗺️ Itinerario del Circuito Privado (Por Días)</label><div id="accordion-circuito-container">`;
-        
-        let opcionesDestinosDinamicos = "";
-        Object.keys(catalogoToursDinamico).forEach(key => {
-            opcionesDestinosDinamicos += `<option value="${key}">${catalogoToursDinamico[key].txt.toUpperCase()}</option>`;
-        });
+.skeleton-img {
+    width: 100%;
+    height: 230px;
+    border-radius: 0;
+}
+@media (min-width: 600px) { .skeleton-img { height: 280px; } }
 
-        circuitoEstado.forEach((diaObj, index) => {
-            const numDia = index + 1;
-            htmlAcordeones += `
-                <div class="accordion-item-circuito ${numDia === 1 ? 'open' : ''}" id="accordion-dia-${numDia}">
-                    <div class="accordion-header-dia" onclick="toggleAccordion(${numDia})">
-                        <span>☀️ DÍA ${numDia}</span>
-                        <div style="display:flex; align-items:center; gap:8px;">
-                            <span id="precio-dia-header-${numDia}" class="badge-precio-dia">$0 MXN</span>
-                            ${numDia > 2 ? `<button type="button" class="btn-remove-dia" onclick="eliminarDiaCircuito(event, ${numDia})">❌ Quitar</button>` : ''}
-                            <span class="accordion-indicator-icon">▼</span>
-                        </div>
-                    </div>
-                    <div class="accordion-content-dia">
-                        <label class="input-label" style="font-size:14px; margin-top:5px;">Elige el Destino para este día:</label>
-                        <select class="tour-picker picker-circuito-destino" data-dia="${numDia}" onchange="cambiarDestinoDiaCircuito(${numDia}, this.value)">
-                            ${opcionesDestinosDinamicos}
-                        </select>
-                        <div id="campos-personalizados-dia-${numDia}" style="margin-top:12px;"></div>
-                    </div>
-                </div>`;
-        });
-        
-        htmlAcordeones += `</div><button type="button" class="btn-add-dia-circuito" onclick="agregarDiaCircuito()">➕ Agregar Siguiente Día al Itinerario</button>`;
-        if(contenedorCentralAcordeones) contenedorCentralAcordeones.innerHTML = htmlAcordeones;
+.skeleton-body {
+    padding: 20px 20px 0 20px;
+}
 
-        circuitoEstado.forEach((diaObj, index) => {
-            const numDia = index + 1;
-            const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${numDia}"]`);
-            if (selectDia) {
-                selectDia.value = diaObj.tour;
-                renderizarCamposDiaCircuito(numDia, diaObj.tour);
-            }
-        });
+.skeleton-title {
+    width: 65%;
+    height: 28px;
+    margin-bottom: 16px;
+}
 
-        if (circuitoEstado[0]) {
-            mostrarTarjetaCatalogo(circuitoEstado[0].tour); 
-        }
+.skeleton-line {
+    width: 100%;
+    height: 14px;
+    margin-bottom: 10px;
+}
+
+.skeleton-line.short {
+    width: 60%;
+}
+
+.skeleton-box-panel {
+    background: var(--white);
+    border: 2px solid var(--executive-dark);
+    border-radius: 14px;
+    padding: 15px;
+}
+
+.skeleton-subtitle {
+    width: 55%;
+    height: 18px;
+    margin-bottom: 14px;
+}
+
+.skeleton-radio {
+    width: 85%;
+    height: 20px;
+    margin-bottom: 10px;
+}
+
+.skeleton-block-sm {
+    width: 100%;
+    height: 64px;
+    margin-top: 12px;
+}
+
+.skeleton-price-inline {
+    display: inline-block;
+    width: 110px;
+    height: 24px;
+    vertical-align: middle;
+}
+
+.skeleton-total-inline {
+    display: inline-block;
+    width: 150px;
+    height: 36px;
+    vertical-align: middle;
+}
+
+.hero {  
+    position: relative; 
+    height: 32vh;             
+    display: flex;  
+    flex-direction: column;  
+    justify-content: center;  
+    align-items: center;  
+    color: white;  
+    text-align: center;  
+    overflow: hidden; 
+}  
+
+/* SELECTOR DE IDIOMA FLOTANTE EN HERO (GLASSMORPHISM - SOLO MÓVIL - ESQUINA DERECHA) */
+.hero-lang-mobile-wrapper {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 20;
+    display: block;
+}
+
+#lang-switch-mobile {
+    background: rgba(85, 85, 84, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #ffffff;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    border-radius: 50px;
+    padding: 6px 28px 6px 12px;
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    background-size: 14px;
+}
+
+#lang-switch-mobile option {
+    background-color: #555554;
+    color: #ffffff;
+}
+
+.hero-slider-wrapper { 
+    position: absolute; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 100%; 
+    z-index: 1; 
+} 
+
+.slide-foto { 
+    position: absolute; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 100%; 
+    background-size: cover;           
+    background-position: center center;  
+    opacity: 0; 
+    z-index: 1; 
+    animation: desvanecerCrossfade 40s infinite ease-in-out; 
+} 
+
+.slide-foto:nth-child(1) { animation-delay: 0s; } 
+.slide-foto:nth-child(2) { animation-delay: 5s; } 
+.slide-foto:nth-child(3) { animation-delay: 10s; } 
+.slide-foto:nth-child(4) { animation-delay: 15s; } 
+.slide-foto:nth-child(5) { animation-delay: 20s; } 
+.slide-foto:nth-child(6) { animation-delay: 25s; } 
+.slide-foto:nth-child(7) { animation-delay: 30s; } 
+.slide-foto:nth-child(8) { animation-delay: 35s; } 
+
+@keyframes desvanecerCrossfade { 
+    0% { opacity: 0; } 
+    5% { opacity: 1; z-index: 2; }   
+    25% { opacity: 1; }               
+    30% { opacity: 0; z-index: 1; }  
+    100% { opacity: 0; } 
+} 
+
+.hero-overlay-capa { 
+    position: absolute; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 100%; 
+    background: linear-gradient(rgba(85, 85, 84, 0.3), rgba(85, 85, 84, 0.4));  
+    z-index: 2;  
+    pointer-events: none; 
+} 
+
+#hero-brand-container.brand-wrapper { 
+    z-index: 10; 
+    position: relative; 
+    display: flex; 
+    flex-direction: column; 
+    justify-content: center; 
+    align-items: center; 
+    width: 100%; 
+} 
+
+.hero-logo-hero { 
+    display: block; 
+    max-width: 150px !important;         
+    max-height: 18vh !important;         
+    width: auto !important; 
+    height: auto !important; 
+    object-fit: contain !important;     
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3)); 
+    margin: 0 auto; 
+} 
+
+.hero-title-pc { 
+    display: none; 
+    font-size: 38px;  
+    margin: 0;  
+    text-transform: uppercase;  
+    letter-spacing: 3px;  
+    font-family: 'Big Shoulders Text', sans-serif; 
+    font-weight: 800; 
+    filter: drop-shadow(0 2px 12px rgba(0,0,0,0.4));  
+} 
+
+.badge-private {  
+    z-index: 10; 
+    position: relative; 
+    background-color: var(--turquesa);  
+    color: var(--text);  
+    padding: 6px 16px;  
+    border-radius: 50px;  
+    font-size: 15px;  
+    font-weight: bold;  
+    margin-top: 8px;  
+    margin-bottom: 15px; 
+    letter-spacing: 1px;  
+    text-transform: uppercase;  
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);  
+}  
+
+/* ========================================================================== 
+    ESTILOS DE CAPAS DECORATIVAS FLOTANTES 
+   ========================================================================== */ 
+.decoracion-flotante { 
+    position: fixed; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 100%; 
+    pointer-events: none;  
+    display: none;          
+} 
+
+.decoracion-flotante.fondo-isologos { 
+    left: 50%; 
+    transform: translateX(-50%); 
+    max-width: 1900px; 
+    width: 100%; 
+    height: 100%; 
+} 
+
+.isologo-izq, .isologo-der { 
+    position: absolute; 
+    top: 45vh !important;  
+    width: 200px;           
+    height: 70vh;           
+    background-repeat: no-repeat; 
+    background-size: contain; 
+    opacity: 0; 
+    z-index: 2; 
+    animation: desvanecerIsologos 24s infinite ease-in-out;  
+} 
+
+.isologo-izq { left: 30px !important; background-position: left center; } 
+.isologo-der { right: 30px !important; background-position: right center; } 
+
+.iso-slide-1 { animation-delay: 0s; } 
+.iso-slide-2 { animation-delay: 6s; } 
+.iso-slide-3 { animation-delay: 12s; } 
+.iso-slide-4 { animation-delay: 18s; } 
+
+@keyframes desvanecerIsologos { 
+    0% { opacity: 0; } 
+    5% { opacity: 0.18; z-index: 3; }   
+    25% { opacity: 0.18; }               
+    30% { opacity: 0; z-index: 2; }  
+    100% { opacity: 0; } 
+} 
+
+/* ========================================================================== 
+    COMPONENTES DE INTERFAZ  
+   ========================================================================== */ 
+.modalidad-switcher-wrapper { 
+    display: flex; 
+    width: 100%; 
+    background-color: var(--light-bg); 
+    padding: 6px; 
+    border-radius: 14px; 
+    margin-bottom: 20px; 
+    border: 1px solid var(--executive-dark); 
+    box-sizing: border-box; 
+} 
+
+.tab-btn { 
+    flex: 1; 
+    background: transparent; 
+    border: none; 
+    padding: 12px; 
+    font-family: 'Big Shoulders Text', sans-serif; 
+    font-size: 18px; 
+    font-weight: bold; 
+    color: var(--text); 
+    cursor: pointer; 
+    border-radius: 10px; 
+    transition: all 0.3s ease; 
+    text-transform: uppercase; 
+} 
+
+.tab-btn.active { 
+    background-color: var(--white); 
+    color: var(--text); 
+    box-shadow: 0 4px 12px rgba(85,85,84,0.08); 
+} 
+
+.accordion-item-circuito { 
+    background-color: var(--light-bg); 
+    border: 1px solid var(--executive-dark); 
+    border-radius: 14px; 
+    margin-bottom: 12px; 
+    overflow: hidden; 
+    transition: all 0.3s ease; 
+} 
+
+.accordion-header-dia { 
+    width: 100%; 
+    background-color: var(--white); 
+    padding: 14px 18px; 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    border: none; 
+    font-family: 'Big Shoulders Text', sans-serif; 
+    font-size: 19px; 
+    font-weight: bold; 
+    color: var(--text); 
+    cursor: pointer; 
+    text-align: left; 
+    transition: background-color 0.3s ease; 
+    box-sizing: border-box;
+    gap: 8px;
+} 
+
+.accordion-header-dia:hover { background-color: #FFFBF7; } 
+
+.badge-precio-dia {
+    background-color: var(--executive-dark);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+
+.accordion-indicator-icon { font-size: 14px; transition: transform 0.3s ease; } 
+.accordion-item-circuito.open .accordion-indicator-icon { transform: rotate(180deg); } 
+.accordion-content-dia { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; padding: 0 20px; } 
+
+.accordion-item-circuito.open .accordion-content-dia { 
+    max-height: 1200px; 
+    padding: 20px; 
+    border-top: 1px solid var(--executive-dark); 
+    background-color: var(--white); 
+} 
+
+.btn-add-dia-circuito { 
+    width: 100%; 
+    background-color: transparent; 
+    border: 2px dashed var(--turquesa); 
+    color: var(--text); 
+    padding: 14px; 
+    border-radius: 12px;
+    font-family: 'Big Shoulders Text', sans-serif; 
+    font-size: 18px; 
+    font-weight: bold; 
+    cursor: pointer; 
+    margin-top: 10px; 
+    transition: all 0.3s ease; 
+} 
+.btn-add-dia-circuito:hover { background-color: var(--white); border-color: var(--turquesa-dark); } 
+
+.btn-remove-dia { 
+    background-color: transparent; 
+    border: none; 
+    color: #E74C3C; 
+    cursor: pointer; 
+    font-size: 14px; 
+    font-weight: bold; 
+    padding: 4px 6px; 
+    font-family: 'Big Shoulders Text', sans-serif; 
+    text-transform: uppercase; 
+} 
+
+.container {  
+    width: 92%; 
+    max-width: 950px; 
+    margin: -30px auto 50px; 
+    background: var(--white); 
+    padding: 20px;  
+    border-radius: 20px; 
+    box-shadow: 0 15px 35px rgba(85,85,84,0.08); 
+    box-sizing: border-box; 
+    position: relative; 
+    z-index: 5; 
+}  
+
+.grid-layout { display: flex; flex-direction: column; gap: 30px; }  
+
+.carousel-container { 
+    position: relative; 
+    width: 100%; 
+    height: 230px; 
+    overflow: hidden; 
+    border-radius: 12px; 
+    touch-action: pan-y pin-x; 
+}  
+@media (min-width: 600px) { .carousel-container { height: 280px; } }  
+
+.carousel-track { 
+    display: flex; 
+    width: 100%; 
+    height: 100%; 
+    transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94); 
+    will-change: transform; 
+}  
+
+.carousel-track img { 
+    width: 100%; 
+    height: 100%; 
+    object-fit: cover; 
+    flex-shrink: 0; 
+    user-select: none; 
+    -webkit-user-drag: none; 
+}  
+
+.carousel-btn {  
+    position: absolute; 
+    top: 50%; 
+    transform: translateY(-50%); 
+    background: rgba(85, 85, 84, 0.6) !important; 
+    color: var(--white) !important;  
+    border: none !important; 
+    font-size: 20px !important; 
+    padding: 12px 16px !important; 
+    cursor: pointer !important; 
+    border-radius: 50% !important; 
+    z-index: 100 !important; 
+}  
+.carousel-btn:hover { background: var(--turquesa) !important; color: var(--text) !important; }  
+.carousel-btn.prev { left: 15px !important; }  
+.carousel-btn.next { right: 15px !important; }  
+
+.tour-title-wrapper, .cotizador-header-wrapper {  
+    display: inline-flex !important; 
+    align-items: center !important; 
+    justify-content: flex-start !important; 
+    gap: 10px !important; 
+    margin: 20px 0 15px 0 !important; 
+    width: 100%; 
+}  
+.cotizador-header-wrapper { margin: 0 0 20px 0 !important; }  
+
+.dynamic-tour-logo-container {  
+    width: 44px !important; 
+    height: 68px !important; 
+    display: inline-flex !important; 
+    align-items: center !important; 
+    justify-content: center !important; 
+    flex-shrink: 0 !important; 
+    margin: 0 !important; 
+    padding: 0 !important; 
+}  
+.dynamic-tour-logo-container img { width: 100% !important; height: 100% !important; object-fit: contain !important; } 
+
+.lang-switch-container { 
+    display: flex; 
+    justify-content: flex-end; 
+    align-items: center; 
+    gap: 10px; 
+    margin-bottom: 15px; 
+}  
+
+#lang-switch { 
+    padding: 7px 12px; 
+    border-radius: 8px; 
+    border: 2px solid var(--turquesa); 
+    background-color: var(--light-bg); 
+    color: var(--text); 
+    font-family: 'Big Shoulders Text', sans-serif; 
+    font-weight: bold; 
+    font-size: 15px;
+    cursor: pointer; 
+}  
+
+.btn-agendar-top { 
+    display: inline-flex; 
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    background-color: transparent; 
+    border: 2px solid var(--turquesa-dark); 
+    color: var(--text); 
+    padding: 6px 13px; 
+    border-radius: 8px; 
+    font-family: 'Big Shoulders Text', sans-serif; 
+    font-weight: bold; 
+    font-size: 15px; 
+    cursor: pointer; 
+    transition: all 0.3s ease; 
+    white-space: nowrap;
+} 
+.btn-agendar-top:hover { background-color: var(--executive-dark); border-color: var(--executive-dark); } 
+
+.btn-quienes-top {
+    border-color: var(--turquesa);
+    background-color: var(--light-bg);
+}
+.btn-quienes-top:hover {
+    background-color: var(--turquesa);
+    border-color: var(--turquesa);
+}
+
+/* EN CELULAR: EL SELECTOR DE IDIOMA ESTÁ EN EL HERO Y LOS 2 BOTONES QUEDAN 50% / 50% */
+@media (max-width: 849px) {
+    .lang-select-pc-only {
+        display: none !important;
     }
-    actualizarLogosDinamicos();
-}
-
-function renderizarCamposSingle() {
-    const select = document.getElementById('tour-select');
-    const target = document.getElementById('wrapper-personalizacion-single');
-    if (!select || !target) return;
-    
-    const tour = select.value;
-    singleTourSeleccionado = tour;
-    const datos = catalogoToursDinamico[tour];
-    if (!datos) return;
-
-    let html = "";
-    if (datos.complementos.length > 0) {
-        let stringTituloComplemento = (tour === 'coloradas') ? "✨ Este tour contempla:" : "📍 Personaliza tu Ruta (Elige 1)";
-
-        const compValido = datos.complementos.includes(singleComplementoSeleccionado)
-            ? singleComplementoSeleccionado
-            : datos.complementos[0];
-
-        html += `<div class="box-personalizacion" style="margin-bottom:0;"><div class="titulo-interactivo">${stringTituloComplemento}</div>`;
-        datos.complementos.forEach((comp) => {
-            const isChecked = (comp === compValido);
-            html += `<label class="opcion-item"><input type="radio" name="viaha-complemento" value="${comp}" ${isChecked ? 'checked' : ''} onchange="seleccionarComplementoSingle(this.value)"><span>${comp}</span></label>`;
-        });
-        if (tour === 'celestun') {
-            html += `<div class="viaha-nota-estacional" style="margin: 12px 0 0 0;">🦩 Nota: La temporada de avistamiento de Flamencos en esta reserva natural es de Noviembre a Febrero.</div>`;
-        }
-        html += `</div>`;
-    } else {
-        singleComplementoSeleccionado = "Ruta Fija Corrida";
-        html += `<div class="box-personalizacion" style="border-style: dashed; margin-bottom:0;"><div class="titulo-interactivo">📋 Ruta Integrada Completa</div><p style="font-size:15px; margin:0;">Este itinerario incluye toda la ruta clásica optimizada.</p>`;
-        if (tour === 'celestun') {
-            html += `<div class="viaha-nota-estacional" style="margin: 12px 0 0 0;">🦩 Nota: La temporada de avistamiento de Flamencos en esta reserva natural es de Noviembre a Febrero.</div>`;
-        }
-        html += `</div>`;
+    .lang-switch-container {
+        justify-content: space-between;
+        gap: 10px;
     }
-
-    target.innerHTML = html;
-}
-
-function seleccionarComplementoSingle(valor) {
-    singleComplementoSeleccionado = valor;
-    actualizarDependenciasFecha();
-}
-
-function renderizarCamposDiaCircuito(dia, tour) {
-    const datos = catalogoToursDinamico[tour];
-    const target = document.getElementById(`campos-personalizados-dia-${dia}`);
-    if (!datos || !target) return;
-
-    const estadoDia = circuitoEstado[dia - 1] || { complementos: [] };
-    const compGuardado = estadoDia.complemento;
-
-    let html = "";
-    if (datos.complementos.length > 0) {
-        let stringTituloCompDia = (tour === 'coloradas') ? "✨ Este tour contempla:" : `📍 Ruta del Día ${dia}`;
-
-        html += `<div class="box-personalizacion" style="padding:12px; margin-bottom:0;"><div class="titulo-interactivo" style="font-size:14px; border:none; margin:0; padding:0;">${stringTituloCompDia}</div>`;
-        datos.complementos.forEach((comp, index) => {
-            const isChecked = compGuardado ? (comp === compGuardado) : (index === 0);
-            html += `<label class="opcion-item" style="font-size:15px; margin-top:8px;"><input type="radio" name="viaha-complemento-dia-${dia}" value="${comp}" ${isChecked ? 'checked' : ''} onchange="actualizarComplementoDiaCircuito(${dia}, this.value)"><span>${comp}</span></label>`;
-        });
-        if (tour === 'celestun') {
-            html += `<div class="viaha-nota-estacional" style="margin: 12px 0 0 0; font-size: 14px; padding: 10px 14px;">🦩 Nota: La temporada de avistamiento de Flamencos en esta reserva natural es de Noviembre a Febrero.</div>`;
-        }
-        html += `</div>`;
-    } else {
-        html += `<div class="box-personalizacion" style="padding:12px; margin-bottom:0; border-style:dashed;"><div class="titulo-interactivo" style="font-size:14px; margin:0; border:none;">📋 Ruta Completa Integrada</div>`;
-        if (tour === 'celestun') {
-            html += `<div class="viaha-nota-estacional" style="margin: 12px 0 0 0; font-size: 14px; padding: 10px 14px;">🦩 Nota: La temporada de avistamiento de Flamencos en esta reserva natural es de Noviembre a Febrero.</div>`;
-        }
-        html += `</div>`;
-    }
-
-    target.innerHTML = html;
-}
-
-function cambiarDestinoDiaCircuito(dia, tour) {
-    const idx = dia - 1;
-    const datos = catalogoToursDinamico[tour];
-    if (circuitoEstado[idx] && datos) {
-        circuitoEstado[idx] = {
-            tour: tour,
-            complemento: datos.complementos[0] || "Ruta Fija Corrida"
-        };
-    }
-
-    renderizarCamposDiaCircuito(dia, tour);
-    mostrarTarjetaCatalogo(tour);
-    actualizarLogosDinamicos();
-    actualizarDependenciasFecha(); 
-}
-
-function toggleAccordion(dia) {
-    const item = document.getElementById(`accordion-dia-${dia}`);
-    if (!item) return;
-    
-    const isOpen = item.classList.contains('open');
-    document.querySelectorAll('.accordion-item-circuito').forEach(el => el.classList.remove('open'));
-    
-    if (!isOpen) {
-        item.classList.add('open');
-        const diaObj = circuitoEstado[dia - 1];
-        if (diaObj && diaObj.tour) {
-            mostrarTarjetaCatalogo(diaObj.tour);
-        }
-
-        if (window.innerWidth < 850) {
-            setTimeout(() => {
-                const headerOffset = 70; 
-                const elementPosition = item.getBoundingClientRect().top;
-                const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-                window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
-            }, 300);
-        }
+    .lang-switch-container .btn-agendar-top {
+        flex: 1;
+        padding: 8px 10px;
+        font-size: 15px;
     }
 }
 
-function agregarDiaCircuito() {
-    const llaves = Object.keys(catalogoToursDinamico);
-    if (llaves.length === 0) return;
+.section-title { 
+    color: var(--text); 
+    font-size: 24px; 
+    border-left: 5px solid var(--turquesa); 
+    padding-left: 10px; 
+    margin: 0 !important; 
+    text-transform: uppercase; 
+    font-weight: bold; 
+    font-family: 'Big Shoulders Text', sans-serif; 
+}  
 
-    const ultimoTour = circuitoEstado[circuitoEstado.length - 1]?.tour;
-    const siguienteTour = llaves.find(k => k !== ultimoTour) || llaves[0];
-    const datosNuevoTour = catalogoToursDinamico[siguienteTour];
+body .flatpickr-input, body #fecha-reserva, body .tour-picker, body #nombre-cliente { 
+    width: 100% !important; 
+    padding: 14px !important; 
+    font-size: 18px !important; 
+    font-family: 'Big Shoulders Text', sans-serif !important; 
+    font-weight: bold !important; 
+    border: 2px solid var(--executive-dark) !important; 
+    border-radius: 12px !important; 
+    background-color: var(--light-bg) !important; 
+    color: var(--text) !important; 
+    box-sizing: border-box !important; 
+    display: block !important; 
+}  
 
-    circuitoEstado.push({
-        tour: siguienteTour,
-        complemento: datosNuevoTour.complementos[0] || "Ruta Fija Corrida"
-    });
+body .flatpickr-input, body #fecha-reserva, body .tour-picker { 
+    padding-right: 40px !important; 
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23555554' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; 
+    background-repeat: no-repeat !important; 
+    background-position: right 15px center !important; 
+    background-size: 18px !important; 
+    appearance: none !important; 
+}  
 
-    renderizarEstructuraSegunModalidad();
+body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover { 
+    border-color: var(--turquesa) !important; 
+    background-color: #ffffff !important; 
+}  
 
-    document.querySelectorAll('.accordion-item-circuito').forEach(el => el.classList.remove('open'));
-    const nuevoDiaNum = circuitoEstado.length;
-    const nuevoElemento = document.getElementById('accordion-dia-' + nuevoDiaNum);
-    if (nuevoElemento) nuevoElemento.classList.add('open');
+.form-group { margin-bottom: 15px; }  
 
-    mostrarTarjetaCatalogo(siguienteTour);
-    actualizarDependenciasFecha(); 
+.input-label { 
+    display: block; 
+    font-weight: bold; 
+    margin-bottom: 6px; 
+    color: var(--text); 
+    font-size: 16px; 
+    text-transform: uppercase;
+}  
+.flatpickr-mobile { display: none !important; }  
+
+.tour-info-card { 
+    background: var(--light-bg); 
+    padding: 0 0 20px 0; 
+    border-radius: 16px; 
+    font-size: 17px; 
+    display: none; 
+    border: 1px solid var(--executive-dark); 
+    overflow: hidden; 
+    margin-top: 0; 
+}  
+.tour-info-card p { padding: 0 20px; margin: 10px 0 0 0; }  
+.tour-info-card.active { display: block; animation: fadeInContenido 0.35s ease; }  
+
+@keyframes fadeInContenido {
+    from { opacity: 0.4; }
+    to { opacity: 1; }
 }
 
-function eliminarDiaCircuito(e, dia) {
-    e.stopPropagation(); 
-    if (circuitoEstado.length > 2) {
-        circuitoEstado.splice(dia - 1, 1);
-        renderizarEstructuraSegunModalidad();
-        actualizarDependenciasFecha(); 
+.counter-container { 
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between; 
+    background: var(--light-bg); 
+    padding: 10px 20px; 
+    border-radius: 12px; 
+    margin-bottom: 10px; 
+    border: 1px solid var(--executive-dark); 
+}  
+
+.btn-qty { 
+    width: 35px; 
+    height: 35px; 
+    border-radius: 50%; 
+    border: none;
+    background-color: var(--executive-dark); 
+    color: var(--text); 
+    font-size: 20px; 
+    font-weight: bold; 
+    cursor: pointer; 
+}  
+.btn-qty:hover { background-color: var(--turquesa); }  
+.qty-val { font-size: 18px; font-weight: bold; }  
+
+/* ========================================================================== 
+    OCASIÓN ESPECIAL HÍBRIDA (CHECKBOX + SELECT EN PC / CHIPS EN MÓVIL)
+   ========================================================================== */ 
+.ocasion-especial-box {
+    background-color: var(--light-bg);
+    border: 2px solid var(--executive-dark);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin: 14px 0 0 0;
+    transition: all 0.25s ease;
+}
+
+.ocasion-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text);
+    margin: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.ocasion-checkbox-label input[type="checkbox"] {
+    width: 20px !important;
+    height: 20px !important;
+    accent-color: var(--turquesa-dark);
+    cursor: pointer;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.ocasion-desplegable {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--turquesa);
+    animation: fadeInOcasion 0.25s ease;
+}
+
+.ocasion-subtexto {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 13.5px;
+    color: var(--text);
+    margin: 0 0 10px 0;
+    line-height: 1.4;
+}
+
+.ocasion-chips-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ocasion-chip {
+    background-color: var(--white);
+    border: 2px solid var(--executive-dark);
+    color: var(--text);
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 7px 13px;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.ocasion-chip.active {
+    background-color: var(--turquesa);
+    border-color: var(--turquesa);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(236, 187, 144, 0.45);
+    transform: translateY(-1px);
+}
+
+@media (max-width: 849px) {
+    .ocasion-pc-only { display: none; }
+    .ocasion-mobile-only { display: block; }
+}
+
+@media (min-width: 850px) {
+    .ocasion-pc-only { display: block; }
+    .ocasion-mobile-only { display: none; }
+}
+
+@keyframes fadeInOcasion {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ========================================================================== 
+    TARJETA DE RESUMEN DE SELECCIÓN EN VIVO
+   ========================================================================== */ 
+.resumen-seleccion-card {
+    background-color: var(--white);
+    border: 2px solid var(--executive-dark);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-top: 0;
+    text-align: left;
+}
+
+.resumen-body {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.45;
+}
+
+.resumen-linea {
+    margin-bottom: 6px;
+}
+
+.resumen-linea:last-child {
+    margin-bottom: 0;
+}
+
+.resumen-ocasion-tag {
+    display: inline-block;
+    background-color: #FFF3E8;
+    border: 1px solid var(--turquesa);
+    color: var(--text);
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 8px;
+    margin-top: 4px;
+    font-size: 13px;
+}
+
+.resumen-dia-item {
+    background-color: var(--light-bg);
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    border-left: 3px solid var(--turquesa);
+}
+
+.resumen-dia-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.resumen-dia-precio {
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    background-color: var(--executive-dark);
+    padding: 1px 8px;
+    border-radius: 12px;
+}
+
+.resumen-dia-detalle {
+    font-size: 13px;
+    color: #666;
+    margin-top: 2px;
+}
+
+.resumen-grupo-footer {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid #eee;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.resumen-inc-no-inc {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--executive-dark);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.resumen-inc-bloque {
+    background-color: var(--light-bg);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    line-height: 1.35;
+}
+
+.resumen-inc-titulo {
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    letter-spacing: 0.4px;
+    color: var(--text);
+}
+
+.resumen-inc-lista {
+    margin: 0;
+    padding-left: 16px;
+    color: #555554;
+}
+
+.resumen-inc-lista li {
+    margin-bottom: 2px;
+}
+
+/* ========================================================================== 
+    CAJA DE RESUMEN, DESGLOSE POR PERSONA Y BADGE DE AHORRO
+   ========================================================================== */ 
+.summary-box { 
+    background-color: var(--executive-dark); 
+    color: var(--text); 
+    padding: 18px 15px; 
+    border-radius: 15px; 
+    text-align: center; 
+    margin-top: 15px; 
+}  
+
+.desglose-pax-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.label-pax-unit {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.9;
+}
+
+.precios-pax-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+}
+
+.precio-tachado {
+    font-size: 17px;
+    text-decoration: line-through;
+    color: #6b6b6a;
+    font-weight: 600;
+}
+
+.precio-unitario {
+    font-size: 23px;
+    font-weight: 800;
+    color: var(--text);
+}
+
+.badge-ahorro {
+    background-color: var(--accent-coral);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 800;
+    padding: 5px 14px;
+    border-radius: 50px;
+    margin-top: 4px;
+    box-shadow: 0 2px 6px rgba(85, 85, 84, 0.14);
+    letter-spacing: 0.3px;
+    animation: popInAhorro 0.3s ease;
+}
+
+.tip-ahorro {
+    font-size: 13px;
+    color: var(--text);
+    opacity: 0.85;
+    margin-top: 2px;
+    font-family: 'Urbanist', sans-serif;
+}
+
+.summary-divider {
+    height: 1px;
+    background-color: rgba(85, 85, 84, 0.22);
+    margin: 10px 15px;
+}
+
+@keyframes popInAhorro {
+    0% { transform: scale(0.9); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+.total-price { 
+    font-family: 'Big Shoulders Text', sans-serif; 
+    font-size: 36px; 
+    font-weight: bold; 
+    color: var(--text); 
+}  
+
+.btn-whatsapp { 
+    display: block; 
+    background-color: var(--accent-coral); 
+    color: var(--text); 
+    text-align: center; 
+    padding: 15px; 
+    border-radius: 12px; 
+    text-decoration: none; 
+    font-family: 'Big Shoulders Text', sans-serif; 
+    font-weight: bold; 
+    font-size: 22px; 
+    margin-top: 15px; 
+    box-shadow: 0 4px 15px rgba(253, 177, 163, 0.3); 
+    text-transform: uppercase; 
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) !important; 
+}  
+
+.btn-whatsapp:hover { 
+    background-color: var(--turquesa) !important; 
+    box-shadow: 0 6px 20px rgba(85, 85, 84, 0.15) !important; 
+    transform: translateY(-2px) !important; 
+    color: var(--text) !important; 
+} 
+
+/* ========================================================================== 
+    MODALES PERSONALIZADOS (AGENDA, QUIÉNES SOMOS Y ALERTAS)
+   ========================================================================== */ 
+.modal-agenda-wrapper { 
+    position: fixed; 
+    inset: 0;
+    width: 100vw; 
+    height: 100dvh; 
+    background: rgba(85,85,84,0.65); 
+    backdrop-filter: blur(2px);
+    z-index: 1500; 
+    display: none; 
+    align-items: center; 
+    justify-content: center; 
+    padding: 16px;
+    box-sizing: border-box;
+    overflow-y: auto;
+} 
+
+.modal-agenda-contenido { 
+    background: var(--white); 
+    padding: 24px 20px; 
+    border-radius: 20px; 
+    width: 100%; 
+    max-width: 500px; 
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: auto;
+    position: relative; 
+    box-shadow: 0 15px 40px rgba(0,0,0,0.22); 
+    animation: popInAlerta 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+} 
+
+.modal-quienes-card {
+    max-width: 640px;
+}
+
+.quienes-video-wrapper {
+    position: relative;
+    width: 100%;
+    padding-bottom: 56.25%;
+    border-radius: 14px;
+    overflow: hidden;
+    background-color: #1f1f1f;
+    margin: 15px 0;
+    border: 2px solid var(--executive-dark);
+}
+
+.quienes-video-wrapper iframe,
+.quienes-video-wrapper video {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+    object-fit: cover;
+}
+
+.quienes-historia-texto {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 15.5px;
+    line-height: 1.6;
+    color: var(--text);
+    text-align: left;
+    margin: 14px 0;
+}
+
+.quienes-pilares-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 15px 0;
+}
+@media (min-width: 540px) {
+    .quienes-pilares-grid {
+        grid-template-columns: repeat(3, 1fr);
     }
 }
 
-function actualizarInterfazSingle() {  
-      const select = document.getElementById('tour-select');  
-      if(!select) return;
-      const selectedTour = select.value;  
+.quienes-pilar-item {
+    background-color: var(--light-bg);
+    border: 1px solid var(--executive-dark);
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+}
+
+.quienes-pilar-icono {
+    font-size: 24px;
+    margin-bottom: 4px;
+}
+
+.quienes-pilar-titulo {
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text);
+    margin-bottom: 4px;
+}
+
+.quienes-pilar-desc {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: #555554;
+}
+
+.quienes-acciones-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 18px;
+}
+@media (min-width: 500px) {
+    .quienes-acciones-row {
+        flex-direction: row;
+    }
+}
+
+.btn-quienes-secundario {
+    flex: 1;
+    background-color: var(--light-bg);
+    border: 2px solid var(--turquesa-dark);
+    color: var(--text);
+    padding: 13px;
+    border-radius: 12px;
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+.btn-quienes-secundario:hover {
+    background-color: var(--executive-dark);
+    border-color: var(--executive-dark);
+}
+
+.btn-link-quienes {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--text);
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-decoration-color: var(--turquesa);
+    text-underline-offset: 3px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+.btn-link-quienes:hover {
+    color: #000000;
+}
+
+.btn-cerrar-modal { 
+    position: absolute; 
+    top: 10px; 
+    right: 15px; 
+    background: none; 
+    border: none; 
+    font-size: 30px; 
+    cursor: pointer; 
+    color: var(--text); 
+    z-index: 10;
+} 
+
+.modal-alerta-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    background: rgba(85, 85, 84, 0.65);
+    backdrop-filter: blur(2px);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.modal-alerta-card {
+    background-color: var(--white);
+    border: 2px solid var(--executive-dark);
+    border-radius: 22px;
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 390px;
+    text-align: center;
+    box-shadow: 0 15px 40px rgba(85, 85, 84, 0.25);
+    animation: popInAlerta 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.modal-alerta-icono {
+    width: 52px;
+    height: 52px;
+    background-color: var(--light-bg);
+    border: 2px solid var(--turquesa);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    margin: 0 auto 12px auto;
+}
+
+.modal-alerta-titulo {
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text);
+    margin: 0 0 8px 0;
+    letter-spacing: 0.5px;
+}
+
+.modal-alerta-mensaje {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.5;
+    margin: 0 0 22px 0;
+}
+
+.btn-alerta-ok {
+    width: 100%;
+    background-color: var(--accent-coral);
+    color: var(--text);
+    border: none;
+    padding: 13px 20px;
+    border-radius: 12px;
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(253, 177, 163, 0.35);
+    transition: all 0.25s ease;
+}
+
+.btn-alerta-ok:hover {
+    background-color: var(--turquesa);
+    transform: translateY(-1px);
+}
+
+@keyframes popInAlerta {
+    0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.box-personalizacion { 
+    background: #ffffff; 
+    border: 2px solid var(--executive-dark); 
+    border-radius: 14px; 
+    padding: 15px; 
+    margin-bottom: 15px; 
+    text-align: left; 
+} 
+
+.titulo-interactivo { 
+    font-size: 16px; 
+    text-transform: uppercase; 
+    font-weight: bold; 
+    color: #555554; 
+    margin-bottom: 10px; 
+    border-bottom: 1px solid var(--light-bg); 
+    padding-bottom: 4px; 
+    letter-spacing: 0.5px; 
+}
+ 
+.opcion-item { 
+    display: flex; 
+    align-items: center; 
+    gap: 10px; 
+    margin-bottom: 8px; 
+    font-size: 17px; 
+    cursor: pointer; 
+    color: var(--text); 
+} 
+
+.opcion-item input[type="radio"], .opcion-item input[type="checkbox"] { 
+    width: 20px !important; 
+    height: 20px !important; 
+    accent-color: #555554; 
+    cursor: pointer; 
+    margin: 0; 
+} 
+
+.input-otro-idioma { 
+    width: 100%; 
+    padding: 8px 12px; 
+    font-size: 16px; 
+    font-family: 'Big Shoulders Text', sans-serif; 
+    border: 1px solid var(--executive-dark); 
+    border-radius: 8px; 
+    margin-top: 8px; 
+    box-sizing: border-box; 
+    background-color: var(--light-bg); 
+} 
+
+.sello-sustentable-box { 
+    display: flex; 
+    align-items: flex-start; 
+    gap: 12px; 
+    background-color: #FFFbf7; 
+    border: 2px dashed var(--turquesa); 
+    border-radius: 12px; 
+    padding: 12px 15px; 
+    margin: 15px 0; 
+} 
+.sello-icon { font-size: 22px; line-height: 1; } 
+
+.sello-text { 
+    margin: 0; 
+    font-family: 'Big Shoulders Text', sans-serif; 
+    font-size: 14px; 
+    line-height: 1.4; 
+    color: var(--text); 
+    text-align: left; 
+} 
+
+.footer-info { 
+    text-align: center; 
+    margin-top: 35px; 
+    border-top: 2px solid var(--light-bg); 
+    padding-top: 20px; 
+}  
+.social-links { display: flex; justify-content: center; gap: 24px; margin-bottom: 15px; }  
+
+.social-icon-link { 
+    display: inline-block; 
+    width: 36px !important; 
+    height: 32px !important; 
+    transition: transform 0.3s ease; 
+}  
+.icon-svg { width: 100% !important; height: 100% !important; fill: #7F8C8D; transition: fill 0.3s ease; }  
+.social-icon-link:hover { transform: translateY(-3px); } 
+.social-icon-link:hover .icon-svg { fill: var(--turquesa); } 
+.footer-text { font-size: 15px; color: var(--text); padding: 0 10px; font-weight: bold;}  
+.footer-link { color: var(--text); text-decoration: none; font-weight: bold; }  
+.footer-link:hover { color: var(--turquesa); }  
+
+.reviews-footer-text { 
+    font-size: 16px; 
+    font-weight: bold; 
+    color: var(--text); 
+    margin: 0 auto 12px auto; 
+    text-transform: uppercase; 
+    letter-spacing: 0.5px; 
+} 
+
+/* ========================================================================== 
+    OPTIMIZACIÓN DE PESOS: PROTAGONISMO A LA DESCRIPCIÓN DEL TOUR 
+   ========================================================================== */ 
+.tour-main-description { 
+    font-family: 'Urbanist', sans-serif; 
+    font-size: 17px; 
+    line-height: 1.6; 
+    color: #444444;  
+    padding: 0 20px; 
+    margin: 18px 0; 
+    font-weight: 500; 
+    text-align: left; 
+} 
+
+/* ========================================================================== 
+    LÓGICA MOBILE (Wizard Condicional 2 Pasos y Ajustes UX)  
+   ========================================================================== */ 
+@media (max-width: 849px) { 
+    .container {  
+        padding-bottom: 40px !important;  
+    } 
+
+    .mobile-only { display: block; } 
+     
+    /* Barra de Progreso Sticky */ 
+    .wizard-progress-container { 
+        position: sticky; 
+        top: 0; 
+        z-index: 1000; 
+        background: var(--white); 
+        padding: 15px 0; 
+        margin: 15px -20px 20px -20px;  
+        border-radius: 20px 20px 0 0; 
+        border-bottom: 2px solid var(--light-bg); 
+        box-shadow: 0 4px 10px rgba(0,0,0,0.05); 
+    } 
+
+    .wizard-progress { display: flex; justify-content: center; align-items: center; gap: 10px; } 
+     
+    .wizard-progress .step {  
+        width: 34px; height: 34px; border-radius: 50%; background: #e0e0e0;  
+        color: var(--text); display: flex; align-items: center; justify-content: center;  
+        font-weight: bold; font-size: 16px; transition: 0.3s;  
+    } 
+     
+    .wizard-progress .step.active {  
+        background: var(--turquesa); color: var(--text); transform: scale(1.1);  
+        box-shadow: 0 2px 8px rgba(236, 187, 144, 0.5);  
+    } 
+     
+    .wizard-progress .step.completed { background: var(--executive-dark); color: var(--text); } 
+     
+    .wizard-progress .line { height: 3px; width: 40px; background: #e0e0e0; transition: 0.3s; border-radius: 2px; } 
+    .wizard-progress .line.completed-line { background: var(--executive-dark); } 
+
+    /* 1. Botones de Navegación */ 
+    .mobile-nav-buttons { display: flex; gap: 10px; margin-top: 25px; margin-bottom: 10px; } 
+    .btn-wizard {  
+        flex: 1; padding: 14px; border-radius: 12px; font-family: 'Big Shoulders Text', sans-serif;  
+        font-weight: bold; font-size: 18px; cursor: pointer; border: none;  
+        text-transform: uppercase; transition: 0.3s;  
+    } 
+    .btn-wizard.next { background: var(--turquesa); color: var(--text); } 
+    .btn-wizard.prev { background: #e0e0e0; color: var(--text); } 
+
+    /* 2. Ocultar pasos inactivos */ 
+    .wizard-step { display: none; } 
+    .wizard-step.active { display: block; animation: fadeInWizard 0.4s ease forwards; } 
+    .wizard-step.active.mobile-nav-buttons { display: flex; } 
+
+    @keyframes fadeInWizard {  
+        from { opacity: 0; transform: translateY(10px); }  
+        to { opacity: 1; transform: translateY(0); }  
+    } 
+
+    .summary-box, .btn-whatsapp { 
+        width: 100%; 
+        margin-top: 15px; 
+        box-sizing: border-box; 
+    } 
+     
+    .summary-box {  
+        background-color: var(--executive-dark) !important; 
+        border-top: none; 
+    } 
+
+    /* Acordeones Sticky */ 
+    .accordion-item-circuito { overflow: visible !important; } 
+    .accordion-header-dia { 
+        position: sticky !important; 
+        top: 65px;  
+        z-index: 99; 
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05); 
+    } 
+
+    /* LÓGICA PARA MODO "TOUR DE 1 DÍA" */ 
+    .container.modo-single-activo .wizard-step { 
+        display: block !important;  
+        animation: none !important; 
+    } 
+    .container.modo-single-activo .wizard-progress-container, 
+    .container.modo-single-activo .circuit-only-btn { 
+        display: none !important;  
+    } 
+} 
+
+/* ========================================================================== 
+    MEDIA QUERY: Reglas para PC (Escritorio) - Layout Dashboard 3 Columnas Unificado
+   ========================================================================== */ 
+@media (min-width: 850px) { 
+    .hero { height: 45vh !important; } 
+    .hero-lang-mobile-wrapper { display: none !important; }
+    #hero-logo-img.hero-logo-movil { display: none !important; } 
+    .hero-title-pc { display: none !important; }  
+     
+    .hero-logo-hero { 
+        max-width: 330px !important; 
+        max-height: 30vh !important; 
+        margin: -100px auto 0 auto; 
+    } 
+     
+    .slide-foto { background-size: 100% 100% !important; background-position: top center !important; }  
        
-      mostrarTarjetaCatalogo(selectedTour);
+    .wizard-step { display: block !important; }  
+    .mobile-only, .mobile-nav-buttons, .circuit-only-btn { display: none !important; }  
 
-      if (modalidadActiva === 'single') {
-          singleTourSeleccionado = selectedTour;
-          renderizarCamposSingle();  
-          actualizarLogosDinamicos();  
-          actualizarDependenciasFecha(); 
-      }
-}  
+    .container { 
+        margin: -100px auto 50px !important; 
+        padding: 30px; 
+        max-width: 1400px !important; 
+        transition: max-width 0.4s ease; 
+    }  
 
-function mostrarTarjetaCatalogo(idTour) {
-    Object.keys(intervalosCarrusel).forEach(tourKey => detenerAutoplayCarrusel(tourKey));  
-    document.querySelectorAll('.tour-info-card').forEach(card => card.classList.remove('active'));  
-    
-    const tarjetaTarget = document.getElementById('info-' + idTour);
-    if (tarjetaTarget) tarjetaTarget.classList.add('active');
-    
-    activarAutoplayCarrusel(idTour);
-    
-    if(catalogoToursDinamico[idTour] && !restaurandoEstado) {
-        safeGtag('visualizacion_producto_tour', { 
-            'id_destino': idTour, 
-            'nombre_destino': catalogoToursDinamico[idTour].txt,
-            'modalidad_viaje': modalidadActiva
-        });
+    .grid-layout { 
+        display: grid !important; 
+        grid-template-columns: 1fr 1.05fr 0.95fr !important; 
+        gap: 30px !important; 
+        align-items: start !important; 
+    }  
+
+    /* MODO TOUR DE 1 DÍA EN PC: Col 1: Info | Col 2: Cotiza tu grupo | Col 3: Resumen */
+    .container.modo-single-activo #viaha-col-info { grid-column: 1 !important; grid-row: 1 !important; }  
+    .container.modo-single-activo #viaha-col-itinerario { display: none !important; }
+    .container.modo-single-activo #viaha-col-configurador { display: block !important; grid-column: 2 !important; grid-row: 1 !important; }  
+    .container.modo-single-activo #viaha-col-cotizador { grid-column: 3 !important; grid-row: 1 !important; }  
+
+    /* MODO CIRCUITO VÍA HÁ EN PC */
+    .container.modo-circuito-activo #viaha-col-info { 
+        grid-column: 1 !important; 
+        grid-row: 1 !important; 
     }
-}
-
-function actualizarLogosDinamicos() {  
-      let category = "arqueologia";
-      if (modalidadActiva === 'single') {
-          const select = document.getElementById('tour-select');  
-          if (select && catalogoToursDinamico[select.value]) category = catalogoToursDinamico[select.value].cat;  
-      } else {
-          if (circuitoEstado[0] && catalogoToursDinamico[circuitoEstado[0].tour]) {
-              category = catalogoToursDinamico[circuitoEstado[0].tour].cat;
-          }
-      }
-      
-      const rutaSvg = `img/isologos/${category}.svg`;
-      const htmlImg = `<img src="${rutaSvg}" alt="Isologo Vía Há ${category}" class="img-isologo-dinamico">`;
-      document.querySelectorAll('.dynamic-tour-logo-container').forEach(container => { container.innerHTML = htmlImg; });  
-}
-
-function calcular() {  
-      if (Object.keys(catalogoToursDinamico).length === 0) return;
-      let granTotalCalculado = 0;
-      let granTotalSinDescuento = 0;
-      const totalPasajeros = adultos + ninos;
-      const contenedorResumen = document.getElementById('resumen-seleccion-contenido');
-      
-      const elNombre = document.getElementById('nombre-cliente');
-      const nombreClienteTxt = (elNombre && elNombre.value.trim() !== "") ? elNombre.value.trim() : "Por definir";
-      const idiomaGuiaTxt = obtenerIdiomaGuiaTexto();
-      const fechaResumenTxt = obtenerFechaFormateadaResumen();
-      const ocasionTxt = obtenerTextoOcasionEspecial();
-      let htmlOcasionResumen = ocasionTxt ? `<div class="resumen-ocasion-tag">🎉 Ocasión Especial: ${ocasionTxt}</div>` : "";
-      let htmlResumen = "";
-
-      if (modalidadActiva === 'single') {
-          const select = document.getElementById('tour-select');
-          if(!select) return;
-          const idTour = select.value;
-          const nombreTourTxt = catalogoToursDinamico[idTour] ? catalogoToursDinamico[idTour].txt : select.options[select.selectedIndex].text;
-          const r_comp = document.querySelector('input[name="viaha-complemento"]:checked');
-          const compSel = r_comp ? r_comp.value : "Ruta Fija Corrida";
-
-          const desglose = obtenerDesgloseTarifa(idTour, compSel, totalPasajeros);
-          granTotalCalculado = desglose.totalReal;
-          granTotalSinDescuento = desglose.totalSinDescuento;
-
-          htmlResumen = `
-              <div class="resumen-linea">👤 <strong>Cliente:</strong> ${nombreClienteTxt}</div>
-              <div class="resumen-linea">🌴 <strong>Destino:</strong> ${nombreTourTxt}</div>
-              <div class="resumen-linea">📍 <strong>Ruta:</strong> ${compSel}</div>
-              <div class="resumen-linea">🗣️ <strong>Idioma del guía:</strong> ${idiomaGuiaTxt}</div>
-              <div class="resumen-linea">📅 <strong>Fecha:</strong> ${fechaResumenTxt}</div>
-              <div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>
-              ${htmlOcasionResumen}
-              <div class="resumen-inc-no-inc">
-                  <div class="resumen-inc-bloque">
-                      <div class="resumen-inc-titulo">🟢 Incluye</div>
-                      <ul class="resumen-inc-lista">
-                          <li>Transporte privado desde tu hospedaje.</li>
-                          <li>Guía Federal Certificado.</li>
-                          <li>Hielera con agua, estacionamientos y peajes.</li>
-                      </ul>
-                  </div>
-                  <div class="resumen-inc-bloque">
-                      <div class="resumen-inc-titulo">🔴 No Incluye</div>
-                      <ul class="resumen-inc-lista">
-                          <li>Entradas a los sitios arqueológicos o cenotes.</li>
-                          <li>Alimentos no especificados.</li>
-                      </ul>
-                  </div>
-              </div>
-          `;
-      } else {
-          htmlResumen += `
-              <div class="resumen-linea">👤 <strong>Cliente:</strong> ${nombreClienteTxt}</div>
-              <div class="resumen-linea">🗣️ <strong>Idioma del guía:</strong> ${idiomaGuiaTxt}</div>
-              <div class="resumen-linea" style="margin-bottom: 10px;">📅 <strong>Período:</strong> ${fechaResumenTxt}</div>
-          `;
-
-          circuitoEstado.forEach((diaObj, index) => {
-              const numDia = index + 1;
-              const idTourDia = diaObj.tour;
-              const nombreTourDiaTxt = catalogoToursDinamico[idTourDia] ? catalogoToursDinamico[idTourDia].txt : idTourDia;
-              const compSelDia = diaObj.complemento || "Ruta Fija Corrida";
-
-              const desgloseDia = obtenerDesgloseTarifa(idTourDia, compSelDia, totalPasajeros);
-              granTotalCalculado += desgloseDia.totalReal;
-              granTotalSinDescuento += desgloseDia.totalSinDescuento;
-
-              const badgeDia = document.getElementById(`precio-dia-header-${numDia}`);
-              if (badgeDia) {
-                  badgeDia.innerText = `$${desgloseDia.totalReal.toLocaleString()} MXN`;
-              }
-
-              htmlResumen += `
-                  <div class="resumen-dia-item">
-                      <div class="resumen-dia-top">
-                          <span>☀️ Día ${numDia}: ${nombreTourDiaTxt}</span>
-                          <span class="resumen-dia-precio">$${desgloseDia.totalReal.toLocaleString()} MXN</span>
-                      </div>
-                      <div class="resumen-dia-detalle">📍 ${compSelDia}</div>
-                  </div>
-              `;
-          });
-          htmlResumen += `
-              <div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>
-              ${htmlOcasionResumen}
-              <div class="resumen-inc-no-inc">
-                  <div class="resumen-inc-bloque">
-                      <div class="resumen-inc-titulo">🟢 Incluye el Circuito</div>
-                      <ul class="resumen-inc-lista">
-                          <li>Transporte privado desde tu hospedaje.</li>
-                          <li>Guía Federal Certificado.</li>
-                          <li>Hielera con agua, estacionamientos y peajes.</li>
-                      </ul>
-                  </div>
-                  <div class="resumen-inc-bloque">
-                      <div class="resumen-inc-titulo">🔴 No Incluye</div>
-                      <ul class="resumen-inc-lista">
-                          <li>Entradas a sitios arqueológicos o cenotes.</li>
-                          <li>Hospedaje y alimentos no especificados.</li>
-                      </ul>
-                  </div>
-              </div>
-          `;
-      }
-
-      if (contenedorResumen) {
-          contenedorResumen.innerHTML = htmlResumen;
-      }
-
-      const txtDisplay = document.getElementById('total-display');
-      if (txtDisplay) txtDisplay.innerText = `$${granTotalCalculado.toLocaleString()} MXN`;  
-
-      const precioPorPersonaReal = Math.round(granTotalCalculado / totalPasajeros);
-      const precioPorPersonaBase = Math.round(granTotalSinDescuento / totalPasajeros);
-      const ahorroTotal = granTotalSinDescuento - granTotalCalculado;
-
-      const elPrecioUnitario = document.getElementById('precio-por-persona');
-      const elPrecioTachado = document.getElementById('precio-base-tachado');
-      const elBadgeAhorro = document.getElementById('badge-ahorro-grupo');
-      const elTipAhorro = document.getElementById('tip-ahorro-grupo');
-
-      if (elPrecioUnitario) {
-          elPrecioUnitario.innerText = `$${precioPorPersonaReal.toLocaleString()} MXN`;
-      }
-
-      if (ahorroTotal > 0 && totalPasajeros >= 3) {
-          const porcentajeAhorro = Math.round((ahorroTotal / granTotalSinDescuento) * 100);
-          
-          if (elPrecioTachado) {
-              elPrecioTachado.innerText = `$${precioPorPersonaBase.toLocaleString()}`;
-              elPrecioTachado.style.display = 'inline';
-          }
-          if (elBadgeAhorro) {
-              elBadgeAhorro.innerText = `🎉 ¡Ahorras $${ahorroTotal.toLocaleString()} MXN (${porcentajeAhorro}% dto. grupo)!`;
-              elBadgeAhorro.style.display = 'inline-block';
-          }
-          if (elTipAhorro) elTipAhorro.style.display = 'none';
-      } else {
-          if (elPrecioTachado) elPrecioTachado.style.display = 'none';
-          if (elBadgeAhorro) elBadgeAhorro.style.display = 'none';
-          if (elTipAhorro) elTipAhorro.style.display = 'block';
-      }
-
-      guardarEstadoEnNavegador();
-}  
-
-function cambiarCant(tipo, cambio) {  
-      if (tipo === 'adultos') {  
-          if (adultos + cambio >= 2) adultos += cambio;   
-          document.getElementById('qty-adultos').innerText = adultos; 
-      } else {  
-          if (ninos + cambio >= 0) ninos += cambio;   
-          document.getElementById('qty-ninos').innerText = ninos;  
-      }  
-      calcular();   
-
-      safeGtag('cambio_contador_pax', {
-          'tipo_pasajero': tipo,
-          'adultos_totales': adultos,
-          'ninos_totales': ninos
-      });
-}  
-
-function moverCarrusel(idTour, direccion) {  
-      const track = document.getElementById(`track-${idTour}`);  
-      if (!track) return;  
-      const imagenes = track.querySelectorAll('img');  
-      
-      posicionesCarrusel[idTour] += direccion;  
-      if (posicionesCarrusel[idTour] >= imagenes.length) posicionesCarrusel[idTour] = 0;  
-      if (posicionesCarrusel[idTour] < 0) posicionesCarrusel[idTour] = imagenes.length - 1;  
-       
-      track.style.transform = `translateX(${posicionesCarrusel[idTour] * -100}%)`;  
-      safeGtag('desplazamiento_galeria', { 'id_destino': idTour, 'imagen_index': posicionesCarrusel[idTour] }); 
-}  
-
-function activarAutoplayCarrusel(idTour) {  
-      if (intervalosCarrusel[idTour]) clearInterval(intervalosCarrusel[idTour]);  
-      intervalosCarrusel[idTour] = setInterval(() => { moverCarrusel(idTour, 1); }, 4000);   
-}  
-
-function detenerAutoplayCarrusel(idTour) {  
-      if (intervalosCarrusel[idTour]) { clearInterval(intervalosCarrusel[idTour]); intervalosCarrusel[idTour] = null; }  
-}  
-
-function inicializarSoportesTactiles() {  
-      document.querySelectorAll('.carousel-container').forEach(container => {  
-          let xInicial = null;  
-          const track = container.querySelector('.carousel-track');  
-          if(!track) return;  
-          const idTour = track.id.replace('track-', '');  
-
-          container.addEventListener('touchstart', (e) => { detenerAutoplayCarrusel(idTour); xInicial = e.touches[0].clientX; }, { passive: true });  
-          container.addEventListener('touchend', (e) => {  
-              if (!xInicial) return;  
-              let diferenciaX = xInicial - e.changedTouches[0].clientX;  
-              if (Math.abs(diferenciaX) > 50) moverCarrusel(idTour, diferenciaX > 0 ? 1 : -1);  
-              xInicial = null;  
-              activarAutoplayCarrusel(idTour); 
-          }, { passive: true });  
-      });  
-}  
-
-function cambiarIdioma(nuevoIdioma) {  
-      const selPc = document.getElementById('lang-switch');
-      const selMob = document.getElementById('lang-switch-mobile');
-
-      idiomaActual = nuevoIdioma || (selPc ? selPc.value : 'es');
-      
-      if (selPc) selPc.value = idiomaActual;
-      if (selMob) selMob.value = idiomaActual;
-
-      const t = traducciones[idiomaActual];  
-      if (!t) return;
-
-      document.querySelectorAll('[data-i18n]').forEach(el => {  
-          const key = el.getAttribute('data-i18n');  
-          if (t[key]) el.innerHTML = t[key];  
-      });  
-      document.querySelectorAll('[data-i18n-ph]').forEach(el => {  
-          const key = el.getAttribute('data-i18n-ph');  
-          if (t[key]) el.placeholder = t[key];  
-      });  
-  
-      renderizarEstructuraSegunModalidad();  
-      actualizarDependenciasFecha(true); 
-      safeGtag('cambio_idioma_plataforma', { 'idioma_activo': idiomaActual });  
-}  
-
-function cargarBloqueos() {  
-      if (fechasBloqueadasGlobal.length > 0) {
-          if (fp && typeof fp.set === 'function') fp.set("disable", fechasBloqueadasGlobal);
-          return Promise.resolve();
-      }
-
-      return fetch(API_BLOQUEOS)  
-          .then(res => res.json())  
-          .then(data => {  
-              fechasBloqueadasGlobal = data.filter(row => row.fecha && row.fecha.trim().length > 5).map(row => row.fecha.trim());  
-              if (fp && typeof fp.set === 'function') fp.set("disable", fechasBloqueadasGlobal);  
-          })  
-          .catch(err => console.error("❌ Error en bloqueos:", err));  
-}  
-
-function toggleOtroIdioma(valor) {
-    const wrapperOtro = document.getElementById('wrapper-otro-idioma-global');
-    const inputOtro = document.getElementById('input-otro-idioma-global');
-    if (!wrapperOtro) return;
-
-    if (valor === 'Otro') {
-        wrapperOtro.style.display = 'block';
-        if (inputOtro && !restaurandoEstado) inputOtro.focus();
-    } else {
-        wrapperOtro.style.display = 'none';
+    .container.modo-circuito-activo #viaha-col-configurador { 
+        display: block !important; 
+        grid-column: 1 !important; 
+        grid-row: 2 !important; 
+        margin-top: -10px !important;
     }
-    calcular();
+    .container.modo-circuito-activo #viaha-col-itinerario { 
+        display: block !important; 
+        grid-column: 2 !important; 
+        grid-row: 1 / span 2 !important; 
+    }
+    .container.modo-circuito-activo #viaha-col-cotizador { 
+        grid-column: 3 !important; 
+        grid-row: 1 / span 2 !important; 
+    }
+
+    /* ISOLOGOS LATERALES FLOTANTES ACTIVADOS EN ESCRITORIO */ 
+    .decoracion-flotante { display: block !important; z-index: 1 !important; }  
 }
-
-function enviarWhatsApp() {  
-      const t = traducciones[idiomaActual];  
-      const nombre = document.getElementById('nombre-cliente').value.trim();  
-       
-      if (!nombre) {  
-          mostrarAlertaViaHa(t.alert_nombre, "Falta tu nombre", "👤", "nombre-cliente");
-          return;  
-      }  
-
-      if (!fechaSeleccionada) {  
-          mostrarAlertaViaHa(t.alert_fecha, "Selecciona una fecha", "📅");
-          return;  
-      }  
-
-      const total = document.getElementById('total-display').innerText;  
-      const precioUnitario = document.getElementById('precio-por-persona').innerText;
-      const idiomaTexto = obtenerIdiomaGuiaTexto();
-      const fechaLegible = obtenerFechaFormateadaResumen();
-      const ocasionTexto = obtenerTextoOcasionEspecial();
-      const lineaOcasionWa = ocasionTexto ? `\n🎉 *Ocasión Especial:* ${ocasionTexto}` : "";
-
-      const estadoAnaliticoFinal = obtenerEstadoActualConfiguracion();
-      let mensaje = "";
-
-      if (modalidadActiva === 'single') {
-          mensaje = `¡Hola! Me interesa reservar un *TOUR PRIVADO DE 1 DÍA* con *VÍA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n🌴 *Destino:* ${estadoAnaliticoFinal.tour}\n📍 *Ruta seleccionada:* ${estadoAnaliticoFinal.ruta}\n🗣️ *Idioma del guía:* ${idiomaTexto}\n📅 *Fecha del recorrido:* ${fechaLegible}\n👥 *Grupo:* ${adultos} Adultos, ${ninos} Niños${lineaOcasionWa}\n💵 *Inversión por persona:* ${precioUnitario}\n💰 *Total estimado:* ${total}\n\n¿Tienen disponibilidad para esta fecha?`;
-      } else {
-          mensaje = `¡Hola! Me interesa cotizar un *CIRCUITO PRIVADO MULTIDÍAS* con *VÍA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n🗣️ *Idioma del guía:* ${idiomaTexto}\n📅 *Período del circuito:* ${fechaLegible}\n👥 *Grupo:* ${adultos} Adultos, ${ninos} Niños${lineaOcasionWa}\n\n🗺️ *ITINERARIO PLANIFICADO (${circuitoEstado.length} DÍAS):*`;
-          
-          const totalPasajeros = adultos + ninos;
-          circuitoEstado.forEach((diaObj, index) => {
-              const numDia = index + 1;
-              const datosTour = catalogoToursDinamico[diaObj.tour];
-              const tourDiaTxt = datosTour ? datosTour.txt.toUpperCase() : diaObj.tour;
-              const compSelDia = diaObj.complemento || "Ruta Fija Corrida";
-              const desgloseDia = obtenerDesgloseTarifa(diaObj.tour, compSelDia, totalPasajeros);
-
-              mensaje += `\n\n☀️ *DÍA ${numDia}:* ${tourDiaTxt}\n   📍 Ruta: ${compSelDia}\n   💲 Subtotal día: $${desgloseDia.totalReal.toLocaleString()} MXN`;
-          });
-
-          mensaje += `\n\n💵 *Inversión por persona:* ${precioUnitario}\n💰 *TOTAL ESTIMADO DEL CIRCUITO:* ${total}\n\n¿Tienen disponibilidad para coordinar estos días con el equipo?`;
-      }
-       
-      safeGtag('conversion_reserva_click', {  
-          'destination_selected': estadoAnaliticoFinal.tour,
-          'route_complement': estadoAnaliticoFinal.ruta,
-          'tour_language_required': idiomaTexto,
-          'special_occasion': ocasionTexto || "Ninguna",
-          'total_value_numeric': parseFloat(total.replace(/[^0-9.-]+/g,"")) || 0,
-          'adults_count': adultos,
-          'children_count': ninos,
-          'selected_modalidad': modalidadActiva
-      });  
-
-      window.open(`https://wa.me/529618150804?text=${encodeURIComponent(mensaje)}`, '_blank');  
-}  
-
-function dispararAgendado() { 
-    document.getElementById('modal-agenda').style.display = 'flex'; 
-    document.body.style.overflow = 'hidden';
-    ejecutarOpcionC_HorariosFijos(); 
-}
-
-function cerrarModal() { 
-    document.getElementById('modal-agenda').style.display = 'none'; 
-    document.getElementById('contenedor-render-agenda').innerHTML = ''; 
-    document.body.style.overflow = '';
-}
-
-function ejecutarOpcionC_HorariosFijos() {
-     const contenedor = document.getElementById('contenedor-render-agenda');
-     if (!contenedor) return;
-
-     const nombrePrevio = document.getElementById('nombre-cliente') ? document.getElementById('nombre-cliente').value.trim() : "";
-
-     contenedor.innerHTML = `
-         <h3 class="section-title" style="margin-top:0;">Agendar Llamada</h3>
-         <p style="font-size:15px; margin-bottom:15px;">Selecciona el día y el bloque de horario de tu preferencia para coordinar tu llamada o videollamada personalizada con el equipo.</p>
-         
-         <div class="form-group">
-             <label class="input-label">1. Tu Nombre</label>
-             <input type="text" id="nombre-llamada-fija" class="tour-picker" style="background-image:none !important; padding-right:14px !important;" placeholder="Escribe tu nombre completo..." value="${nombrePrevio}">
-         </div>
-
-         <div class="form-group">
-             <label class="input-label">2. Elige la Fecha</label>
-             <input type="text" id="fecha-llamada-fija" placeholder="Haz clic para abrir el calendario..." readonly>
-         </div>
-
-         <div id="wrapper-horarios-fijos" class="form-group" style="display:none;">
-             <label class="input-label">3. Horario Disponible (Hora CDMX)</label>
-             <select id="select-hora-fija" class="tour-picker">
-                 <option value="Mañana (9:00 AM - 12:00 PM)">Mañana (9:00 AM - 12:00 PM)</option>
-                 <option value="Tarde (2:00 PM - 5:00 PM)">Tarde (2:00 PM - 5:00 PM)</option>
-                 <option value="Sabatino (10:00 AM - 1:00 PM)">Sabatino (10:00 AM - 1:00 PM)</option>
-             </select>
-         </div>
-
-         <button type="button" id="btn-confirmar-fijo" class="btn-whatsapp" style="display:none; width:100%; border:none; cursor:pointer;">Confirmar e ir a WhatsApp ↗</button>
-     `;
-
-     flatpickr("#fecha-llamada-fija", {
-         locale: "es", minDate: "today", dateFormat: "Y-m-d",  
-         onChange: function(selectedDates, dateStr) {
-             document.getElementById('wrapper-horarios-fijos').style.display = 'block';
-             const btn = document.getElementById('btn-confirmar-fijo');
-             btn.style.display = 'block';
-             btn.onclick = () => {
-                 const nombreContacto = document.getElementById('nombre-llamada-fija').value.trim();
-                 if (!nombreContacto) {
-                     mostrarAlertaViaHa(
-                         "Por favor, ingresa tu nombre para saber a quién dirigirnos.",
-                         "Falta tu nombre",
-                         "👤",
-                         "nombre-llamada-fija"
-                     );
-                     return;
-                 }
-
-                 const bloques = document.getElementById('select-hora-fija').value;
-                 safeGtag('lead_llamada_disparado', { 'fecha_propuesta': dateStr, 'bloque_horario': bloques });
-                 
-                 let txt = `¡Hola! Soy *${nombreContacto}* y me gustaría coordinar mi llamada de personalización de viaje con *Vía Há México*.\n\n👤 *Nombre:* ${nombreContacto}\n📅 *Fecha:* ${dateStr}\n⏰ *Horario propuesto:* ${bloques}\n\n¿Me confirman si Roberto y Romain tienen espacio disponible?`;
-                 window.open(`https://wa.me/529618150804?text=${encodeURIComponent(txt)}`, '_blank');
-             };
-         }
-     });
-}
-
-document.addEventListener("DOMContentLoaded", inicializarSistema);
