@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Selector Idioma Flotante en Móvil + Modal Quiénes Somos + Carga Paralela + Skeleton + Apps Script
+ * Versión Estable - Selector Idioma Derecha en Móvil + Modal 100dvh + Carga Paralela + Skeleton + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -141,6 +141,7 @@ function abrirQuienesSomos(origen = 'barra_superior') {
     `;
 
     modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
     safeGtag('apertura_quienes_somos', { 'origen_clic': origen, 'idioma': idiomaActual });
 }
 
@@ -149,6 +150,7 @@ function cerrarQuienesSomos() {
     const contenedor = document.getElementById('contenedor-render-quienes');
     if (modal) modal.style.display = 'none';
     if (contenedor) contenedor.innerHTML = '';
+    document.body.style.overflow = '';
 }
 
 function moverCarruselQuienes(direccion) {
@@ -1298,7 +1300,6 @@ function cambiarIdioma(nuevoIdioma) {
 
       idiomaActual = nuevoIdioma || (selPc ? selPc.value : 'es');
       
-      // Sincronizar ambos selectores (PC y Móvil)
       if (selPc) selPc.value = idiomaActual;
       if (selMob) selMob.value = idiomaActual;
 
@@ -1405,8 +1406,17 @@ function enviarWhatsApp() {
       window.open(`https://wa.me/529618150804?text=${encodeURIComponent(mensaje)}`, '_blank');  
 }  
 
-function dispararAgendado() { document.getElementById('modal-agenda').style.display = 'flex'; ejecutarOpcionC_HorariosFijos(); }
-function cerrarModal() { document.getElementById('modal-agenda').style.display = 'none'; document.getElementById('contenedor-render-agenda').innerHTML = ''; }
+function dispararAgendado() { 
+    document.getElementById('modal-agenda').style.display = 'flex'; 
+    document.body.style.overflow = 'hidden';
+    ejecutarOpcionC_HorariosFijos(); 
+}
+
+function cerrarModal() { 
+    document.getElementById('modal-agenda').style.display = 'none'; 
+    document.getElementById('contenedor-render-agenda').innerHTML = ''; 
+    document.body.style.overflow = '';
+}
 
 function ejecutarOpcionC_HorariosFijos() {
      const contenedor = document.getElementById('contenedor-render-agenda');
