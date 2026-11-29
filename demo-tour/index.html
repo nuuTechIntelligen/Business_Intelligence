@@ -22,7 +22,7 @@
 
      <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet"> 
      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"> 
-     <link rel="stylesheet" href="style.css?v=7"> 
+     <link rel="stylesheet" href="style.css?v=8"> 
 
      <!-- Google tag (gtag.js) -->
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
@@ -125,7 +125,7 @@
 
                      <div class="form-group"> 
                          <label class="input-label">Nombre</label> 
-                         <input type="text" id="nombre-cliente" placeholder="Escribe tu nombre completo..."> 
+                         <input type="text" id="nombre-cliente" placeholder="Escribe tu nombre completo..." oninput="calcular()"> 
                      </div> 
 
                      <div class="form-group">
@@ -137,7 +137,7 @@
                              <option value="Otro">Otro idioma...</option>
                          </select>
                          <div id="wrapper-otro-idioma-global" style="display:none; margin-top: 8px;">
-                             <input type="text" id="input-otro-idioma-global" class="input-otro-idioma" placeholder="Especificar idioma...">
+                             <input type="text" id="input-otro-idioma-global" class="input-otro-idioma" placeholder="Especificar idioma..." oninput="calcular()">
                          </div>
                      </div>
                         
@@ -206,7 +206,7 @@
                  <button class="btn-wizard next" onclick="irPaso(2)">Siguiente: Cotización y Datos ➔</button>
              </div>
 
-             <!-- COLUMNA 3: TÍTULO RESUMEN (SIN ISOLOGO), DETALLE, TOTAL Y RESERVA -->
+             <!-- COLUMNA 3: TÍTULO RESUMEN, DETALLE, TOTAL Y RESERVA -->
              <div class="grid-col-2 wizard-step" data-step="2" id="viaha-col-cotizador"> 
                  
                  <div class="mobile-nav-buttons circuit-only-btn" style="margin-top: 0; margin-bottom: 25px;">
@@ -294,6 +294,6 @@
 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script> 
-     <script src="script.js?v=7"></script> 
+     <script src="script.js?v=8"></script> 
 </body> 
 </html>
