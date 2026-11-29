@@ -131,7 +131,7 @@ body {
 .hero-lang-mobile-wrapper {
     position: absolute;
     top: 14px;
-    left: 14px;
+    right: 14px;
     z-index: 20;
     display: block;
 }
