@@ -22,7 +22,7 @@
 
      <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet"> 
      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"> 
-     <link rel="stylesheet" href="style.css?v=5"> 
+     <link rel="stylesheet" href="style.css?v=6"> 
 
      <!-- Google tag (gtag.js) -->
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
@@ -96,7 +96,7 @@
          
          <div class="grid-layout" id="viaha-grid-layout"> 
               
-             <!-- COLUMNA 1: DESTINO, GALERÍA Y PERSONALIZA TU RUTA (1 DÍA) -->
+             <!-- COLUMNA 1: SELECTOR DE DESTINO, GALERÍA Y CONFIGURACIÓN DE RUTA / ITINERARIO -->
              <div class="grid-col-1 wizard-step active" data-step="1" id="viaha-col-info"> 
                  <div id="wrapper-selector-single-fijo" style="margin-bottom: 20px;">
                      <select id="tour-select" class="tour-picker" onchange="actualizarInterfazSingle()">
@@ -112,12 +112,11 @@
                  <div id="catalogo-tarjetas-tours"></div>
 
                  <div id="wrapper-personalizacion-single" style="margin-top: 20px;"></div>
+                 <div id="seccion-personalizacion-tour" style="margin-top: 20px;"></div>
              </div>  
 
-             <!-- COLUMNA 2: ITINERARIO CIRCUITO + DATOS DEL GRUPO -->
+             <!-- COLUMNA 2: DATOS DEL GRUPO -->
              <div class="grid-col-1-b wizard-step active" data-step="1" id="viaha-col-configurador">
-                 <div id="seccion-personalizacion-tour" style="margin-bottom: 20px;"></div>
-
                  <div id="bloque-datos-grupo-col2">
                      <div class="cotizador-header-wrapper"> 
                          <div class="dynamic-tour-logo-container logo-c2"></div> 
@@ -207,16 +206,21 @@
                  <button class="btn-wizard next" onclick="irPaso(2)">Siguiente: Cotización y Datos ➔</button>
              </div>
 
-             <!-- COLUMNA 3: RESUMEN, TOTAL Y RESERVA -->
+             <!-- COLUMNA 3: TÍTULO RESUMEN, DETALLE, TOTAL Y RESERVA -->
              <div class="grid-col-2 wizard-step" data-step="2" id="viaha-col-cotizador"> 
                  
                  <div class="mobile-nav-buttons circuit-only-btn" style="margin-top: 0; margin-bottom: 25px;">
                      <button class="btn-wizard prev" onclick="irPaso(1)">⬅ Modificar Itinerario</button>
                  </div>
 
-                 <!-- RESUMEN EN VIVO DE LA SELECCIÓN -->
+                 <!-- TÍTULO DE LA COLUMNA 3 FUERA DE LA CAJA -->
+                 <div class="cotizador-header-wrapper"> 
+                     <div class="dynamic-tour-logo-container logo-c3"></div> 
+                     <h3 class="section-title" style="margin: 0; border:none; padding:0;">📋 Resumen de tu Selección</h3> 
+                 </div>
+
+                 <!-- CAJA DE DETALLE DE SELECCIÓN -->
                  <div id="resumen-seleccion-box" class="resumen-seleccion-card" style="margin-top: 0;">
-                     <div class="resumen-header">📋 Resumen de tu Selección</div>
                      <div id="resumen-seleccion-contenido" class="resumen-body"></div>
                  </div>
 
@@ -292,6 +296,6 @@
 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script> 
-     <script src="script.js?v=5"></script> 
+     <script src="script.js?v=6"></script> 
 </body> 
 </html>
