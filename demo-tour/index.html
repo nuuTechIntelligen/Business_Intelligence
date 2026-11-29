@@ -174,6 +174,45 @@
                      </div> 
                  </div> 
 
+                 <!-- SECCIÓN HÍBRIDA DE OCASIÓN ESPECIAL (CHECKBOX + SELECT EN PC / CHIPS EN MÓVIL) -->
+                 <div class="ocasion-especial-box">
+                     <label class="ocasion-checkbox-label">
+                         <input type="checkbox" id="check-ocasion-especial" onchange="toggleOcasionEspecial()">
+                         <span>🎉 ¿Celebran alguna ocasión especial?</span>
+                     </label>
+
+                     <div id="ocasion-contenido-desplegable" class="ocasion-desplegable" style="display:none;">
+                         <p class="ocasion-subtexto">Cuéntanos qué celebran para preparar un detalle especial en su recorrido:</p>
+                         
+                         <!-- Vista Escritorio: Selector Desplegable (Opción 1) -->
+                         <div class="ocasion-pc-only">
+                             <select id="select-ocasion-pc" class="tour-picker" onchange="seleccionarOcasion(this.value)">
+                                 <option value="Cumpleaños">🎂 Cumpleaños</option>
+                                 <option value="Aniversario / Luna de miel">💍 Aniversario / Luna de miel</option>
+                                 <option value="Propuesta de matrimonio">💖 Propuesta de matrimonio</option>
+                                 <option value="Graduación / Logro">🎓 Graduación / Logro especial</option>
+                                 <option value="Otro">✨ Otra ocasión...</option>
+                             </select>
+                         </div>
+
+                         <!-- Vista Celular: Píldoras Táctiles (Opción 3) -->
+                         <div class="ocasion-mobile-only">
+                             <div class="ocasion-chips-grid">
+                                 <button type="button" class="ocasion-chip active" data-val="Cumpleaños" onclick="seleccionarOcasion('Cumpleaños')">🎂 Cumpleaños</button>
+                                 <button type="button" class="ocasion-chip" data-val="Aniversario / Luna de miel" onclick="seleccionarOcasion('Aniversario / Luna de miel')">💍 Aniversario</button>
+                                 <button type="button" class="ocasion-chip" data-val="Propuesta de matrimonio" onclick="seleccionarOcasion('Propuesta de matrimonio')">💖 Propuesta</button>
+                                 <button type="button" class="ocasion-chip" data-val="Graduación / Logro" onclick="seleccionarOcasion('Graduación / Logro')">🎓 Graduación</button>
+                                 <button type="button" class="ocasion-chip" data-val="Otro" onclick="seleccionarOcasion('Otro')">✨ Otro</button>
+                             </div>
+                         </div>
+
+                         <!-- Campo de texto condicional si elige "Otro" -->
+                         <div id="wrapper-otra-ocasion" style="display:none; margin-top: 10px;">
+                             <input type="text" id="input-otra-ocasion" class="input-otro-idioma" placeholder="Escribe qué celebran (ej. Bodas de plata, viaje de amigas...)" oninput="calcular()">
+                         </div>
+                     </div>
+                 </div>
+
                  <div class="sello-sustentable-box">
                      <div class="sello-icon">🌱</div>
                      <p class="sello-text">
