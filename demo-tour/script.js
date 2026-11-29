@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Final Estable - Fase 3: Analítica de Eventos Completa para Looker Studio
+ * Versión Estable - Apps Script + Desglose por Persona / Ahorro + Analítica GA4
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -18,7 +18,7 @@ let pasoActual = 1;
 let fechasBloqueadasGlobal = [];
 let catalogoToursDinamico = {}; 
 
-// OPERACIÓN SEGURO DE ANALÍTICAS (Evita colapso si gtag no está cargado)
+// OPERACIÓN SEGURA DE ANALÍTICAS (Evita colapso si gtag no está cargado)
 const safeGtag = (eventName, params) => {
     try {
         if (typeof gtag === 'function') {
@@ -31,7 +31,7 @@ const safeGtag = (eventName, params) => {
     }
 };
 
-// NUEVO FASE 3: Captura de estado actual completo para Looker Studio
+// Captura de estado actual completo para Looker Studio
 function obtenerEstadoActualConfiguracion() {
     let tourSel = "";
     let rutaSel = "";
@@ -61,17 +61,16 @@ function obtenerEstadoActualConfiguracion() {
         rutaSel = itinerarioResumen.join(' | ');
     }
     return { 
-        tour: tourParaAnalytics = tourSel, 
-        ruta: complementoParaAnalytics = rutaSel, 
-        pluses: plusParaAnalytics = plusSel.length > 0 ? plusSel.join(', ') : "Ninguno" 
+        tour: tourSel, 
+        ruta: rutaSel, 
+        pluses: plusSel.length > 0 ? plusSel.join(', ') : "Ninguno" 
     };
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNXsaEpkhCQbpALI6MGvwRxRKb7UjgHjo5IGMtVCgqfdGzGG1OyBM3_h58kNN0G1up/exec';
-
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
-const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`;
+const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 
 const posicionesCarrusel = { cenotes: 0, chichen: 0, coloradas: 0, uxmal: 0, celestun: 0, campeche: 0 }; 
 const intervalosCarrusel = { cenotes: null, chichen: null, coloradas: null, uxmal: null, celestun: null, campeche: null }; 
@@ -123,7 +122,6 @@ function cambiarModalidad(tipo) {
         renderizarEstructuraSegunModalidad();
         actualizarDependenciasFecha(); 
 
-        // ANALÍTICA FASE 3: Cambio de Modalidad
         safeGtag('cambio_modalidad_cotizador', { 'modalidad_activa': tipo });
     } catch (err) {
         console.error("⚠️ Error controlado en cambiarModalidad:", err.message);
@@ -156,7 +154,6 @@ function irPaso(paso) {
         }
         pasoActual = paso;
 
-        // ANALÍTICA FASE 3: Cambio de Paso Wizard en móvil
         safeGtag('cambio_paso_wizard', { 'paso_actual': paso });
     }
 }
@@ -285,16 +282,21 @@ async function descargarYProcesarCatalogo() {
     }
 }
 
-function obtenerPrecioMatriz(tour, complemento, pasajeros) {
+// Calcula el total real y el total base sin descuento por grupo para mostrar el ahorro
+function obtenerDesgloseTarifa(tour, complemento, pasajeros) {
     const datosTour = catalogoToursDinamico[tour];
-    if (!datosTour || !datosTour.tarifas) return 0;
+    if (!datosTour || !datosTour.tarifas) return { totalReal: 0, totalSinDescuento: 0 };
     
     const combinacion = datosTour.tarifas[complemento] || datosTour.tarifas["Ruta Fija Corrida"];
-    if (!combinacion) return 0;
+    if (!combinacion) return { totalReal: 0, totalSinDescuento: 0 };
 
+    const tarifaBasePorPersona = combinacion[2] / 2;
+    let totalSinDescuento = tarifaBasePorPersona * pasajeros;
     let precioBaseCalculado = 0;
+
     if (pasajeros <= 2) {
         precioBaseCalculado = combinacion[2]; 
+        totalSinDescuento = combinacion[2];
     } else {
         let rangoKey = (pasajeros === 3) ? 3 : 4;
         precioBaseCalculado = pasajeros * combinacion[rangoKey];
@@ -307,19 +309,21 @@ function obtenerPrecioMatriz(tour, complemento, pasajeros) {
         if (est.inicio && est.fin && est.factor > 1.0) {
             if (hoyDate >= est.inicio && hoyDate <= est.fin) {
                 precioBaseCalculado = Math.round(precioBaseCalculado * est.factor);
-                console.log(`🚀 Temporada Alta detectada por fecha de HOY (${hoyDate}). Multiplicador aplicado: x${est.factor}`);
+                totalSinDescuento = Math.round(totalSinDescuento * est.factor);
             }
         }
     }
 
-    return precioBaseCalculado;
+    return { 
+        totalReal: precioBaseCalculado, 
+        totalSinDescuento: Math.round(totalSinDescuento) 
+    };
 }
 
 function actualizarDependenciasFecha() {
     calcular(); 
     inicializarCalendario(); 
     
-    // ANALÍTICA FASE 3: Medición de cambios en la Ruta (Complementos)
     const estado = obtenerEstadoActualConfiguracion();
     safeGtag('cambio_configuracion_ruta', {
         'tour_nombre': estado.tour,
@@ -384,7 +388,6 @@ function inicializarCalendario() {
                       fechaSeleccionada = "";
                   } 
               }
-              // ANALÍTICA FASE 3: Selección de Fecha
               safeGtag('seleccion_fecha_viaje', { 'rango_fechas': dateStr, 'modalidad': modalidadActiva });  
           }  
       });  
@@ -593,7 +596,6 @@ function mostrarTarjetaCatalogo(idTour) {
     activarAutoplayCarrusel(idTour);
     
     if(catalogoToursDinamico[idTour]) {
-        // ANALÍTICA FASE 3: Cambio de destino seleccionado en el selector
         safeGtag('visualizacion_producto_tour', { 
             'id_destino': idTour, 
             'nombre_destino': catalogoToursDinamico[idTour].txt,
@@ -620,6 +622,7 @@ function actualizarLogosDinamicos() {
 function calcular() {  
       if (Object.keys(catalogoToursDinamico).length === 0) return;
       let granTotalCalculado = 0;
+      let granTotalSinDescuento = 0;
       const totalPasajeros = adultos + ninos;
 
       if (modalidadActiva === 'single') {
@@ -629,7 +632,9 @@ function calcular() {
           const r_comp = document.querySelector('input[name="viaha-complemento"]:checked');
           const compSel = r_comp ? r_comp.value : "Ruta Fija Corrida";
 
-          granTotalCalculado = obtenerPrecioMatriz(idTour, compSel, totalPasajeros);
+          const desglose = obtenerDesgloseTarifa(idTour, compSel, totalPasajeros);
+          granTotalCalculado = desglose.totalReal;
+          granTotalSinDescuento = desglose.totalSinDescuento;
       } else {
           for (let i = 1; i <= diasCircuitoContador; i++) {
               const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${i}"]`);
@@ -638,15 +643,50 @@ function calcular() {
                   const r_compDia = document.querySelector(`input[name="viaha-complemento-dia-${i}"]:checked`);
                   const compSelDia = r_compDia ? r_compDia.value : "Ruta Fija Corrida";
 
-                  granTotalCalculado += obtenerPrecioMatriz(idTourDia, compSelDia, totalPasajeros);
+                  const desgloseDia = obtenerDesgloseTarifa(idTourDia, compSelDia, totalPasajeros);
+                  granTotalCalculado += desgloseDia.totalReal;
+                  granTotalSinDescuento += desgloseDia.totalSinDescuento;
               }
           }
       }
 
+      // Actualizar Total Principal
       const txtDisplay = document.getElementById('total-display');
       if (txtDisplay) txtDisplay.innerText = `$${granTotalCalculado.toLocaleString()} MXN`;  
 
-      // ANALÍTICA FASE 3: Cambio e interacción con los Pluses
+      // Actualizar Desglose por Persona y Ahorro por Grupo
+      const precioPorPersonaReal = Math.round(granTotalCalculado / totalPasajeros);
+      const precioPorPersonaBase = Math.round(granTotalSinDescuento / totalPasajeros);
+      const ahorroTotal = granTotalSinDescuento - granTotalCalculado;
+
+      const elPrecioUnitario = document.getElementById('precio-por-persona');
+      const elPrecioTachado = document.getElementById('precio-base-tachado');
+      const elBadgeAhorro = document.getElementById('badge-ahorro-grupo');
+      const elTipAhorro = document.getElementById('tip-ahorro-grupo');
+
+      if (elPrecioUnitario) {
+          elPrecioUnitario.innerText = `$${precioPorPersonaReal.toLocaleString()} MXN`;
+      }
+
+      if (ahorroTotal > 0 && totalPasajeros >= 3) {
+          const porcentajeAhorro = Math.round((ahorroTotal / granTotalSinDescuento) * 100);
+          
+          if (elPrecioTachado) {
+              elPrecioTachado.innerText = `$${precioPorPersonaBase.toLocaleString()}`;
+              elPrecioTachado.style.display = 'inline';
+          }
+          if (elBadgeAhorro) {
+              elBadgeAhorro.innerText = `🎉 ¡Ahorras $${ahorroTotal.toLocaleString()} MXN (${porcentajeAhorro}% dto. grupo)!`;
+              elBadgeAhorro.style.display = 'inline-block';
+          }
+          if (elTipAhorro) elTipAhorro.style.display = 'none';
+      } else {
+          if (elPrecioTachado) elPrecioTachado.style.display = 'none';
+          if (elBadgeAhorro) elBadgeAhorro.style.display = 'none';
+          if (elTipAhorro) elTipAhorro.style.display = 'block';
+      }
+
+      // Analítica de interacción con Pluses
       const estado = obtenerEstadoActualConfiguracion();
       safeGtag('cambio_configuracion_plus', {
           'tour_nombre': estado.tour,
@@ -664,7 +704,6 @@ function cambiarCant(tipo, cambio) {
       }  
       calcular();   
 
-      // ANALÍTICA FASE 3: Cambio de volumen en Pax
       safeGtag('cambio_contador_pax', {
           'tipo_pasajero': tipo,
           'adultos_totales': adultos,
@@ -756,6 +795,7 @@ function enviarWhatsApp() {
       }  
 
       const total = document.getElementById('total-display').innerText;  
+      const precioUnitario = document.getElementById('precio-por-persona').innerText;
       const r_idioma = document.querySelector('input[name="viaha-idioma-global"]:checked');
       let idiomaTexto = r_idioma ? r_idioma.value : "Español";
       if (idiomaTexto === "Otro") {
@@ -763,13 +803,11 @@ function enviarWhatsApp() {
           idiomaTexto = inputOtro ? `Otro (${inputOtro})` : "Otro (No especificado)";
       }
 
-      // FASE 3: Snapshot final exacto capturado para almacenar en GA4
       const estadoAnaliticoFinal = obtenerEstadoActualConfiguracion();
-
       let mensaje = "";
 
       if (modalidadActiva === 'single') {
-          mensaje = `¡Hola! Me interesa reservar un tour *PRIVADO* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n🌴 *Tour:* ${estadoAnaliticoFinal.tour}\n📍 *Ruta:* ${estadoAnaliticoFinal.ruta}\n✨ *Plus:* ${estadoAnaliticoFinal.pluses}\n🗣️ *Idioma:* ${idiomaTexto}\n📅 *Fecha:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos}\n👶 *Niños:* ${ninos}\n💰 *Total estimado:* ${total}\n\n¿Tienen disponibilidad?`;
+          mensaje = `¡Hola! Me interesa reservar un tour *PRIVADO* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n🌴 *Tour:* ${estadoAnaliticoFinal.tour}\n📍 *Ruta:* ${estadoAnaliticoFinal.ruta}\n✨ *Plus:* ${estadoAnaliticoFinal.pluses}\n🗣️ *Idioma:* ${idiomaTexto}\n📅 *Fecha:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos}\n👶 *Niños:* ${ninos}\n💵 *Por persona:* ${precioUnitario}\n💰 *Total estimado:* ${total}\n\n¿Tienen disponibilidad?`;
       } else {
           mensaje = `¡Hola! Me interesa cotizar un *CIRCUITO PRIVADO MULTIDÍAS* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n📅 *Período:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos} | 👶 *Niños:* ${ninos}\n🗣️ *Idioma:* ${idiomaTexto}\n\n🗺️ *ITINERARIO PLANIFICADO:*`;
           
@@ -787,10 +825,9 @@ function enviarWhatsApp() {
                   mensaje += `\n\n☀️ *DÍA ${i}:* ${tourDiaTxt}\n   📍 Ruta: ${compSelDia}\n   ✨ Pluses: ${plusDiaTxt}`;
               }
           }
-          mensaje += `\n\n💰 *TOTAL ESTIMADO DEL CIRCUITO:* ${total}\n\n¿Tienen disponibilidad para coordinar estos días con el equipo?`;
+          mensaje += `\n\n💵 *Por persona:* ${precioUnitario}\n💰 *TOTAL ESTIMADO DEL CIRCUITO:* ${total}\n\n¿Tienen disponibilidad para coordinar estos días con el equipo?`;
       }
        
-      // ANALÍTICA FASE 3: Captura de conversión final cruzada con complementos y pluses
       safeGtag('conversion_reserva_click', {  
           'destination_selected': estadoAnaliticoFinal.tour,
           'route_complement': estadoAnaliticoFinal.ruta,
