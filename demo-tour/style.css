@@ -499,7 +499,7 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     border: 2px solid var(--executive-dark);
     border-radius: 14px;
     padding: 12px 16px;
-    margin: 14px 0;
+    margin: 14px 0 0 0;
     transition: all 0.25s ease;
 }
 
@@ -513,6 +513,8 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     color: var(--text);
     margin: 0;
     user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
 .ocasion-checkbox-label input[type="checkbox"] {
@@ -556,6 +558,8 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     border-radius: 50px;
     cursor: pointer;
     transition: all 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
 .ocasion-chip.active {
@@ -566,7 +570,6 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     transform: translateY(-1px);
 }
 
-/* Visibilidad Responsiva de Ocasión Especial */
 @media (max-width: 849px) {
     .ocasion-pc-only { display: none; }
     .ocasion-mobile-only { display: block; }
@@ -1118,7 +1121,6 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
         to { opacity: 1; transform: translateY(0); }  
     } 
 
-    /* Regresa al flujo normal en todos los casos */ 
     .summary-box, .btn-whatsapp { 
         width: 100%; 
         margin-top: 15px; 
@@ -1151,12 +1153,11 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
 } 
 
 /* ========================================================================== 
-    MEDIA QUERY: Reglas para PC (Escritorio) - Layout Dashboard Clásico 
+    MEDIA QUERY: Reglas para PC (Escritorio) - Layout Dashboard 3 Columnas Unificado
    ========================================================================== */ 
 @media (min-width: 850px) { 
     .hero { height: 45vh !important; } 
     #hero-logo-img.hero-logo-movil { display: none !important; } 
-     
     .hero-title-pc { display: none !important; }  
      
     .hero-logo-hero { 
@@ -1170,37 +1171,32 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     .wizard-step { display: block !important; }  
     .mobile-only, .mobile-nav-buttons, .circuit-only-btn { display: none !important; }  
 
-    .container { margin: -100px auto 50px !important; padding: 30px; max-width: 1000px; transition: max-width 0.4s ease; }  
+    /* Contenedor unificado a 1400px en 3 columnas tanto para Tour de 1 Día como para Circuito */
+    .container { 
+        margin: -100px auto 50px !important; 
+        padding: 30px; 
+        max-width: 1400px !important; 
+        transition: max-width 0.4s ease; 
+    }  
 
     .grid-layout { 
         display: grid !important; 
-        grid-template-columns: 1.2fr 0.8fr !important; 
-        gap: 40px !important; 
+        grid-template-columns: 1fr 1.05fr 0.95fr !important; 
+        gap: 30px !important; 
         align-items: start !important; 
     }  
        
-    #viaha-col-configurador { display: none !important; }  
-       
-    .container.modo-circuito-activo { max-width: 1400px !important; }  
-    .container.modo-circuito-activo .grid-layout {  
-        grid-template-columns: 1fr 1.1fr 0.9fr !important;   
-        gap: 30px !important;   
-    }  
-       
-    .container.modo-circuito-activo #viaha-col-info { grid-column: 1 !important; }  
-    .container.modo-circuito-activo #viaha-col-configurador { display: block !important; grid-column: 2 !important; }  
-    .container.modo-circuito-activo #viaha-col-cotizador { grid-column: 3 !important; }  
+    #viaha-col-info { grid-column: 1 !important; }  
+    #viaha-col-configurador { display: block !important; grid-column: 2 !important; }  
+    #viaha-col-cotizador { grid-column: 3 !important; }  
 
-    /* LÓGICA BLINDADA DE ISOLOGOS */ 
-    .decoracion-flotante { display: block !important; z-index: 1 !important; }  
-
-    .container.modo-circuito-activo ~ .decoracion-flotante { 
-        display: none !important; 
-    }  
+    /* LÓGICA BLINDADA DE ISOLOGOS EN PANTALLAS ULTRA-ANCHAS */ 
+    .decoracion-flotante { display: none !important; }  
 
     @media (min-width: 1900px) { 
-        .container.modo-circuito-activo ~ .decoracion-flotante { 
+        .decoracion-flotante { 
             display: block !important; 
+            z-index: 1 !important;
         } 
     } 
 }
