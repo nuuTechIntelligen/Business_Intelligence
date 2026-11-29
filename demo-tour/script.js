@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Tarjetas Limpias (Sin Incluye/No Incluye duplicado ni Pluses) + Resumen + Desglose + Apps Script
+ * Versión Estable - Alertas Personalizadas + Nombre en Agenda + Resumen Completo + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -13,6 +13,7 @@ let idiomaActual = "es";
 let modalidadActiva = 'single';
 let circuitoEstado = []; // Estado persistente por cada día del circuito
 let pasoActual = 1; 
+let elementoEnfocarTrasAlerta = null; // Guarda el input a enfocar al cerrar el modal de aviso
 
 // CACHÉ DE BASE DE DATOS E INTERFAZ
 let fechasBloqueadasGlobal = [];
@@ -30,6 +31,41 @@ const safeGtag = (eventName, params) => {
         console.error("Error al enviar métricas a Analytics:", e);
     }
 };
+
+/* ==========================================================================
+   SISTEMA DE AVISOS PERSONALIZADOS (REEMPLAZA ALERT() NATIVO)
+   ========================================================================== */
+function mostrarAlertaViaHa(mensaje, titulo = "Un momento", icono = "✨", idElementoEnfocar = null) {
+    const modal = document.getElementById('modal-alerta-viaha');
+    const elTitulo = document.getElementById('alerta-viaha-titulo');
+    const elMensaje = document.getElementById('alerta-viaha-mensaje');
+    const elIcono = document.getElementById('alerta-viaha-icono');
+
+    if (!modal || !elMensaje) {
+        alert(mensaje);
+        return;
+    }
+
+    if (elTitulo) elTitulo.innerText = titulo;
+    if (elIcono) elIcono.innerText = icono;
+    elMensaje.innerText = mensaje;
+    elementoEnfocarTrasAlerta = idElementoEnfocar;
+
+    modal.style.display = 'flex';
+}
+
+function cerrarAlertaViaHa() {
+    const modal = document.getElementById('modal-alerta-viaha');
+    if (modal) modal.style.display = 'none';
+
+    if (elementoEnfocarTrasAlerta) {
+        const target = document.getElementById(elementoEnfocarTrasAlerta);
+        if (target) {
+            setTimeout(() => target.focus(), 100);
+        }
+        elementoEnfocarTrasAlerta = null;
+    }
+}
 
 // Captura de estado actual completo para Looker Studio
 function obtenerEstadoActualConfiguracion() {
@@ -70,7 +106,7 @@ const intervalosCarrusel = { cenotes: null, chichen: null, coloradas: null, uxma
 const traducciones = { 
       es: { 
           hero_title: "VIA HA' MÉXICO", hero_badge: "✨ Sumérgete al Mayab", pregunta_tour: "¿Qué paraíso quieres visitar hoy?", tour_cenotes: "SUMERGETE A CENOTES", tour_chichen: "Chichén Itzá", tour_coloradas: "Coloradas Tour Day", tour_uxmal: "Uxmal", tour_celestun: "Celestún", tour_campeche: "Campeche",
-          titulo_cotizador: "Cotiza tu grupo", label_nombre: "Nombre", ph_nombre: "Escribe tu nombre completo...", label_fecha: "Fecha del Recorrido", ph_fecha: "Selecciona una fecha o rango...", label_adultos: "Adultos", label_ninos: "Niños (-12 años)", total_estimado: "Total Estimado (Servicio Privado):", btn_reservar: "Reservar por WhatsApp", alert_nombre: "Por favor, ingresa tu nombre completo para personalizar tu cotización.", alert_fecha: "Por favor, selecciona una fecha disponible.", 
+          titulo_cotizador: "Cotiza tu grupo", label_nombre: "Nombre", ph_nombre: "Escribe tu nombre completo...", label_fecha: "Fecha del Recorrido", ph_fecha: "Selecciona una fecha o rango...", label_adultos: "Adultos", label_ninos: "Niños (-12 años)", total_estimado: "Total Estimado (Servicio Privado):", btn_reservar: "Reservar por WhatsApp", alert_nombre: "Por favor, ingresa tu nombre completo para personalizar tu cotización.", alert_fecha: "Por favor, selecciona una fecha disponible para tu recorrido.", 
           wa_saludo: "¡Hola! Me interesa reservar con *VÍA HA' MÉXICO*:\n\n", wa_nombre: "👤 *Nombre:*", wa_tour: "🌴 *Tour:*", wa_fecha: "📅 *Fecha o Período:*", wa_adultos: "👥 *Adultos:*", wa_ninos: "👶 *Niños:*", wa_total: "💰 *Total estimado:*", wa_pregunta: "¿Tienen disponibilidad para estas condiciones?"
       }, 
       en: { 
@@ -258,7 +294,6 @@ async function descargarYProcesarCatalogo() {
 
             let htmlBloqueDescripcion = descFila !== "" ? `<div class="tour-main-description">${descFila}</div>` : "";
 
-            // Tarjeta limpia sin la sección duplicada de Incluye / No Incluye
             htmlTarjetasDinamicas += `
                 <div id="info-${id}" class="tour-info-card"> 
                     <div class="carousel-container"> 
@@ -384,7 +419,11 @@ function inicializarCalendario() {
                   const diasRealesSeleccionados = Math.round(Math.abs((selectedDates[1] - selectedDates[0]) / milisegundosPorDia)) + 1;
                   
                   if (diasRealesSeleccionados !== diasRequeridos) {
-                      alert(`⚠️ Tu itinerario está configurado para exactamente ${diasRequeridos} días. Por favor, selecciona un rango de exactamente ${diasRequeridos} días en el calendario.`);
+                      mostrarAlertaViaHa(
+                          `Tu itinerario está configurado para exactamente ${diasRequeridos} días. Por favor, selecciona un rango de exactamente ${diasRequeridos} días en el calendario.`,
+                          "Revisa las fechas",
+                          "📅"
+                      );
                       fp.clear();
                       fechaSeleccionada = "";
                   } 
@@ -877,9 +916,13 @@ function enviarWhatsApp() {
       const t = traducciones[idiomaActual];  
       const nombre = document.getElementById('nombre-cliente').value.trim();  
        
-      if (!nombre || !fechaSeleccionada) {  
-          alert(!nombre ? t.alert_nombre : t.alert_fecha);  
-          if(!nombre) document.getElementById('nombre-cliente').focus();  
+      if (!nombre) {  
+          mostrarAlertaViaHa(t.alert_nombre, "Falta tu nombre", "👤", "nombre-cliente");
+          return;  
+      }  
+
+      if (!fechaSeleccionada) {  
+          mostrarAlertaViaHa(t.alert_fecha, "Selecciona una fecha", "📅");
           return;  
       }  
 
@@ -932,7 +975,6 @@ function ejecutarOpcionC_HorariosFijos() {
      const contenedor = document.getElementById('contenedor-render-agenda');
      if (!contenedor) return;
 
-     // Si el cliente ya escribió su nombre en el cotizador principal, lo pre-llenamos automáticamente
      const nombrePrevio = document.getElementById('nombre-cliente') ? document.getElementById('nombre-cliente').value.trim() : "";
 
      contenedor.innerHTML = `
@@ -970,8 +1012,12 @@ function ejecutarOpcionC_HorariosFijos() {
              btn.onclick = () => {
                  const nombreContacto = document.getElementById('nombre-llamada-fija').value.trim();
                  if (!nombreContacto) {
-                     alert("Por favor, ingresa tu nombre para saber a quién dirigirnos.");
-                     document.getElementById('nombre-llamada-fija').focus();
+                     mostrarAlertaViaHa(
+                         "Por favor, ingresa tu nombre para saber a quién dirigirnos.",
+                         "Falta tu nombre",
+                         "👤",
+                         "nombre-llamada-fija"
+                     );
                      return;
                  }
 
