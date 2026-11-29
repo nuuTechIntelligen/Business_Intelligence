@@ -593,19 +593,8 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     border: 2px solid var(--executive-dark);
     border-radius: 14px;
     padding: 14px 16px;
-    margin-top: 18px;
+    margin-top: 0;
     text-align: left;
-}
-
-.resumen-header {
-    font-size: 16px;
-    font-weight: 800;
-    text-transform: uppercase;
-    color: var(--text);
-    border-bottom: 1px dashed var(--turquesa);
-    padding-bottom: 6px;
-    margin-bottom: 10px;
-    letter-spacing: 0.5px;
 }
 
 .resumen-body {
@@ -1171,7 +1160,6 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     .wizard-step { display: block !important; }  
     .mobile-only, .mobile-nav-buttons, .circuit-only-btn { display: none !important; }  
 
-    /* Contenedor unificado a 1400px en 3 columnas tanto para Tour de 1 Día como para Circuito */
     .container { 
         margin: -100px auto 50px !important; 
         padding: 30px; 
