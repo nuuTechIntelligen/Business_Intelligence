@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Apps Script + Desglose por Persona / Ahorro + Costo por Día y Resumen en Vivo
+ * Versión Estable - Estado Persistente en Circuito + Desglose + Resumen + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -11,14 +11,14 @@ let fechaSeleccionada = "";
 let idiomaActual = "es";        
 
 let modalidadActiva = 'single';
-let diasCircuitoContador = 2; 
+let circuitoEstado = []; // Estado persistente por cada día del circuito
 let pasoActual = 1; 
 
 // CACHÉ DE BASE DE DATOS E INTERFAZ
 let fechasBloqueadasGlobal = [];
 let catalogoToursDinamico = {}; 
 
-// OPERACIÓN SEGURA DE ANALÍTICAS (Evita colapso si gtag no está cargado)
+// OPERACIÓN SEGURA DE ANALÍTICAS
 const safeGtag = (eventName, params) => {
     try {
         if (typeof gtag === 'function') {
@@ -46,18 +46,17 @@ function obtenerEstadoActualConfiguracion() {
     } else {
         tourSel = "Circuito Vía Há (Multi-Días)";
         let itinerarioResumen = [];
-        for (let i = 1; i <= diasCircuitoContador; i++) {
-            const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${i}"]`);
-            if (selectDia) {
-                const tourDiaTxt = selectDia.options[selectDia.selectedIndex].text;
-                const r_compDia = document.querySelector(`input[name="viaha-complemento-dia-${i}"]:checked`);
-                const compSelDia = r_compDia ? r_compDia.value : "Ruta Fija Corrida";
-                itinerarioResumen.push(`Día ${i}: ${tourDiaTxt} (${compSelDia})`);
-                
-                const checksPlusDia = document.querySelectorAll(`input[name="viaha-plus-dia-${i}"]:checked`);
-                checksPlusDia.forEach(c => plusSel.push(`Día ${i}: ${c.value}`));
+        circuitoEstado.forEach((diaObj, idx) => {
+            const numDia = idx + 1;
+            const datosTour = catalogoToursDinamico[diaObj.tour];
+            const tourDiaTxt = datosTour ? datosTour.txt.toUpperCase() : diaObj.tour;
+            const compSelDia = diaObj.complemento || "Ruta Fija Corrida";
+            itinerarioResumen.push(`Día ${numDia}: ${tourDiaTxt} (${compSelDia})`);
+            
+            if (diaObj.pluses && diaObj.pluses.length > 0) {
+                diaObj.pluses.forEach(p => plusSel.push(`Día ${numDia}: ${p}`));
             }
-        }
+        });
         rutaSel = itinerarioResumen.join(' | ');
     }
     return { 
@@ -89,6 +88,50 @@ const traducciones = {
 }; 
 
 /* ==========================================================================
+   GESTIÓN DE ESTADO PERSISTENTE DEL CIRCUITO
+   ========================================================================== */
+function inicializarEstadoCircuitoSiVacio() {
+    const llaves = Object.keys(catalogoToursDinamico);
+    if (llaves.length === 0) return;
+
+    if (circuitoEstado.length < 2) {
+        const tour1 = llaves[0];
+        const tour2 = llaves[1] || llaves[0];
+        circuitoEstado = [
+            {
+                tour: tour1,
+                complemento: catalogoToursDinamico[tour1].complementos[0] || "Ruta Fija Corrida",
+                pluses: []
+            },
+            {
+                tour: tour2,
+                complemento: catalogoToursDinamico[tour2].complementos[0] || "Ruta Fija Corrida",
+                pluses: []
+            }
+        ];
+    }
+}
+
+function actualizarComplementoDiaCircuito(dia, valorComplemento) {
+    const idx = dia - 1;
+    if (circuitoEstado[idx]) {
+        circuitoEstado[idx].complemento = valorComplemento;
+    }
+    actualizarDependenciasFecha();
+}
+
+function actualizarPlusesDiaCircuito(dia) {
+    const idx = dia - 1;
+    if (circuitoEstado[idx]) {
+        const checks = document.querySelectorAll(`input[name="viaha-plus-dia-${dia}"]:checked`);
+        let seleccionados = [];
+        checks.forEach(c => seleccionados.push(c.value));
+        circuitoEstado[idx].pluses = seleccionados;
+    }
+    calcular();
+}
+
+/* ==========================================================================
    FUNCIONES DE INTERFAZ PRINCIPALES 
    ========================================================================== */
 function cambiarModalidad(tipo) {
@@ -116,6 +159,7 @@ function cambiarModalidad(tipo) {
                 mainContainer.classList.add('modo-circuito-activo');    
                 mainContainer.classList.remove('modo-single-activo'); 
             }
+            inicializarEstadoCircuitoSiVacio();
             irPaso(1); 
         }
         
@@ -274,6 +318,7 @@ async function descargarYProcesarCatalogo() {
         if (selectHTML) selectHTML.innerHTML = opcionesSelect;
         if (contenedorTarjetas) contenedorTarjetas.innerHTML = htmlTarjetasDinamicas;
 
+        inicializarEstadoCircuitoSiVacio();
         inicializarSoportesTactiles();
         renderizarEstructuraSegunModalidad();
 
@@ -282,7 +327,6 @@ async function descargarYProcesarCatalogo() {
     }
 }
 
-// Calcula el total real y el total base sin descuento por grupo para mostrar el ahorro
 function obtenerDesgloseTarifa(tour, complemento, pasajeros) {
     const datosTour = catalogoToursDinamico[tour];
     if (!datosTour || !datosTour.tarifas) return { totalReal: 0, totalSinDescuento: 0 };
@@ -335,7 +379,7 @@ function inicializarCalendario() {
       const campoFecha = document.getElementById('fecha-reserva');  
       if (!campoFecha) return;  
       
-      let diasRequeridos = modalidadActiva === 'circuit' ? diasCircuitoContador : 1;
+      let diasRequeridos = modalidadActiva === 'circuit' ? circuitoEstado.length : 1;
 
       if (modalidadActiva === 'single') {
           const select = document.getElementById('tour-select');
@@ -346,15 +390,11 @@ function inicializarCalendario() {
               }
           }
       } else {
-          for (let i = 1; i <= diasCircuitoContador; i++) {
-              const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${i}"]`);
-              if (selectDia && selectDia.value === 'campeche') {
-                  const r_compDia = document.querySelector(`input[name="viaha-complemento-dia-${i}"]:checked`);
-                  if (r_compDia && r_compDia.value === "Tour de 2 dias") {
-                      diasRequeridos++; 
-                  }
+          circuitoEstado.forEach(diaObj => {
+              if (diaObj.tour === 'campeche' && diaObj.complemento === "Tour de 2 dias") {
+                  diasRequeridos++;
               }
-          }
+          });
       }
 
       const modoCalendario = diasRequeridos > 1 ? "range" : "single";
@@ -393,10 +433,6 @@ function inicializarCalendario() {
       });  
 }  
 
-function renderizarEstructungModalidad() {
-    // Alias por compatibilidad
-}
-
 function renderizarEstructuraSegunModalidad() {
     const contenedorSuperiorSelector = document.getElementById('wrapper-selector-single-fijo');
     const contenedorCentralAcordeones = document.getElementById('seccion-personalizacion-tour');
@@ -416,6 +452,8 @@ function renderizarEstructuraSegunModalidad() {
         if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'none';
         if(contenedorSingleInterno) contenedorSingleInterno.innerHTML = '';
         
+        inicializarEstadoCircuitoSiVacio();
+
         let htmlAcordeones = `<label class="section-title" style="margin-bottom:15px; display:block;">🗺️ Itinerario del Circuito Privado (Por Días)</label><div id="accordion-circuito-container">`;
         
         let opcionesDestinosDinamicos = "";
@@ -423,40 +461,44 @@ function renderizarEstructuraSegunModalidad() {
             opcionesDestinosDinamicos += `<option value="${key}">${catalogoToursDinamico[key].txt.toUpperCase()}</option>`;
         });
 
-        for (let i = 1; i <= diasCircuitoContador; i++) {
+        circuitoEstado.forEach((diaObj, index) => {
+            const numDia = index + 1;
             htmlAcordeones += `
-                <div class="accordion-item-circuito ${i === 1 ? 'open' : ''}" id="accordion-dia-${i}">
-                    <div class="accordion-header-dia" onclick="toggleAccordion(${i})">
-                        <span>☀️ DÍA ${i}</span>
+                <div class="accordion-item-circuito ${numDia === 1 ? 'open' : ''}" id="accordion-dia-${numDia}">
+                    <div class="accordion-header-dia" onclick="toggleAccordion(${numDia})">
+                        <span>☀️ DÍA ${numDia}</span>
                         <div style="display:flex; align-items:center; gap:8px;">
-                            <span id="precio-dia-header-${i}" class="badge-precio-dia">$0 MXN</span>
-                            ${i > 2 ? `<button type="button" class="btn-remove-dia" onclick="eliminarDiaCircuito(event, ${i})">❌ Quitar</button>` : ''}
+                            <span id="precio-dia-header-${numDia}" class="badge-precio-dia">$0 MXN</span>
+                            ${numDia > 2 ? `<button type="button" class="btn-remove-dia" onclick="eliminarDiaCircuito(event, ${numDia})">❌ Quitar</button>` : ''}
                             <span class="accordion-indicator-icon">▼</span>
                         </div>
                     </div>
                     <div class="accordion-content-dia">
                         <label class="input-label" style="font-size:14px; margin-top:5px;">Elige el Destino para este día:</label>
-                        <select class="tour-picker picker-circuito-destino" data-dia="${i}" onchange="cambiarDestinoDiaCircuito(${i}, this.value)">
+                        <select class="tour-picker picker-circuito-destino" data-dia="${numDia}" onchange="cambiarDestinoDiaCircuito(${numDia}, this.value)">
                             ${opcionesDestinosDinamicos}
                         </select>
-                        <div id="campos-personalizados-dia-${i}" style="margin-top:12px;"></div>
+                        <div id="campos-personalizados-dia-${numDia}" style="margin-top:12px;"></div>
                     </div>
                 </div>`;
-        }
+        });
         
         htmlAcordeones += `</div><button type="button" class="btn-add-dia-circuito" onclick="agregarDiaCircuito()">➕ Agregar Siguiente Día al Itinerario</button>`;
         if(contenedorCentralAcordeones) contenedorCentralAcordeones.innerHTML = htmlAcordeones;
 
-        for (let i = 1; i <= diasCircuitoContador; i++) {
-            const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${i}"]`);
-            const llavesDisponibles = Object.keys(catalogoToursDinamico);
-            
-            if(i === 1 && selectDia) selectDia.value = llavesDisponibles[0] || "";
-            if(i === 2 && selectDia) selectDia.value = llavesDisponibles[1] || llavesDisponibles[0] || "";
-            if(selectDia) renderizarCamposDiaCircuito(i, selectDia.value);
+        // Restaurar la selección exacta guardada en circuitoEstado para cada día
+        circuitoEstado.forEach((diaObj, index) => {
+            const numDia = index + 1;
+            const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${numDia}"]`);
+            if (selectDia) {
+                selectDia.value = diaObj.tour;
+                renderizarCamposDiaCircuito(numDia, diaObj.tour);
+            }
+        });
+
+        if (circuitoEstado[0]) {
+            mostrarTarjetaCatalogo(circuitoEstado[0].tour); 
         }
-        const selectPrimero = document.querySelector('.picker-circuito-destino[data-dia="1"]');
-        if(selectPrimero) mostrarTarjetaCatalogo(selectPrimero.value); 
     }
     actualizarLogosDinamicos();
 }
@@ -503,13 +545,18 @@ function renderizarCamposDiaCircuito(dia, tour) {
     const target = document.getElementById(`campos-personalizados-dia-${dia}`);
     if (!datos || !target) return;
 
+    const estadoDia = circuitoEstado[dia - 1] || { complementos: [], pluses: [] };
+    const compGuardado = estadoDia.complemento;
+    const plusesGuardados = estadoDia.pluses || [];
+
     let html = "";
     if (datos.complementos.length > 0) {
         let stringTituloCompDia = (tour === 'coloradas') ? "✨ Este tour contempla:" : `📍 Ruta del Día ${dia}`;
 
         html += `<div class="box-personalizacion" style="padding:12px; margin-bottom:10px;"><div class="titulo-interactivo" style="font-size:14px; border:none; margin:0; padding:0;">${stringTituloCompDia}</div>`;
         datos.complementos.forEach((comp, index) => {
-            html += `<label class="opcion-item" style="font-size:15px; margin-top:8px;"><input type="radio" name="viaha-complemento-dia-${dia}" value="${comp}" ${index === 0 ? 'checked' : ''} onchange="actualizarDependenciasFecha()"><span>${comp}</span></label>`;
+            const isChecked = compGuardado ? (comp === compGuardado) : (index === 0);
+            html += `<label class="opcion-item" style="font-size:15px; margin-top:8px;"><input type="radio" name="viaha-complemento-dia-${dia}" value="${comp}" ${isChecked ? 'checked' : ''} onchange="actualizarComplementoDiaCircuito(${dia}, this.value)"><span>${comp}</span></label>`;
         });
         html += `</div>`;
     } else {
@@ -519,7 +566,8 @@ function renderizarCamposDiaCircuito(dia, tour) {
     if (datos.plus.length > 0) {
         html += `<div class="box-personalizacion" style="padding:12px; margin-bottom:0;"><div class="titulo-interactivo" style="font-size:14px; margin:0; border:none;">✨ Pluses Disponibles</div>`;
         datos.plus.forEach(pl => {
-            html += `<label class="opcion-item" style="font-size:15px; margin-top:8px;"><input type="checkbox" name="viaha-plus-dia-${dia}" value="${pl}" onchange="calcular()"><span>${pl}</span></label>`;
+            const isPlusChecked = plusesGuardados.includes(pl);
+            html += `<label class="opcion-item" style="font-size:15px; margin-top:8px;"><input type="checkbox" name="viaha-plus-dia-${dia}" value="${pl}" ${isPlusChecked ? 'checked' : ''} onchange="actualizarPlusesDiaCircuito(${dia})"><span>${pl}</span></label>`;
         });
 
         if (tour === 'celestun') {
@@ -532,6 +580,16 @@ function renderizarCamposDiaCircuito(dia, tour) {
 }
 
 function cambiarDestinoDiaCircuito(dia, tour) {
+    const idx = dia - 1;
+    const datos = catalogoToursDinamico[tour];
+    if (circuitoEstado[idx] && datos) {
+        circuitoEstado[idx] = {
+            tour: tour,
+            complemento: datos.complementos[0] || "Ruta Fija Corrida",
+            pluses: []
+        };
+    }
+
     renderizarCamposDiaCircuito(dia, tour);
     mostrarTarjetaCatalogo(tour);
     actualizarLogosDinamicos();
@@ -559,18 +617,37 @@ function toggleAccordion(dia) {
 }
 
 function agregarDiaCircuito() {
-    diasCircuitoContador++;
+    const llaves = Object.keys(catalogoToursDinamico);
+    if (llaves.length === 0) return;
+
+    // Selecciona por defecto un tour distinto al del día anterior si hay variedad
+    const ultimoTour = circuitoEstado[circuitoEstado.length - 1]?.tour;
+    const siguienteTour = llaves.find(k => k !== ultimoTour) || llaves[0];
+    const datosNuevoTour = catalogoToursDinamico[siguienteTour];
+
+    circuitoEstado.push({
+        tour: siguienteTour,
+        complemento: datosNuevoTour.complementos[0] || "Ruta Fija Corrida",
+        pluses: []
+    });
+
     renderizarEstructuraSegunModalidad();
+
+    // Abrir automáticamente el nuevo día recién agregado
     document.querySelectorAll('.accordion-item-circuito').forEach(el => el.classList.remove('open'));
-    const nuevoElemento = document.getElementById('accordion-dia-' + diasCircuitoContador);
-    if(nuevoElemento) nuevoElemento.classList.add('open');
+    const nuevoDiaNum = circuitoEstado.length;
+    const nuevoElemento = document.getElementById('accordion-dia-' + nuevoDiaNum);
+    if (nuevoElemento) nuevoElemento.classList.add('open');
+
+    mostrarTarjetaCatalogo(siguienteTour);
     actualizarDependenciasFecha(); 
 }
 
 function eliminarDiaCircuito(e, dia) {
     e.stopPropagation(); 
-    if (diasCircuitoContador > 2) {
-        diasCircuitoContador--;
+    if (circuitoEstado.length > 2) {
+        // Elimina exactamente el día seleccionado sin perder los demás
+        circuitoEstado.splice(dia - 1, 1);
         renderizarEstructuraSegunModalidad();
         actualizarDependenciasFecha(); 
     }
@@ -611,8 +688,9 @@ function actualizarLogosDinamicos() {
           const select = document.getElementById('tour-select');  
           if (select && catalogoToursDinamico[select.value]) category = catalogoToursDinamico[select.value].cat;  
       } else {
-          const selectPrimero = document.querySelector('.picker-circuito-destino[data-dia="1"]');
-          if (selectPrimero && catalogoToursDinamico[selectPrimero.value]) category = catalogoToursDinamico[selectPrimero.value].cat;
+          if (circuitoEstado[0] && catalogoToursDinamico[circuitoEstado[0].tour]) {
+              category = catalogoToursDinamico[circuitoEstado[0].tour].cat;
+          }
       }
       
       const rutaSvg = `img/isologos/${category}.svg`;
@@ -645,7 +723,6 @@ function calcular() {
           granTotalCalculado = desglose.totalReal;
           granTotalSinDescuento = desglose.totalSinDescuento;
 
-          // Construir resumen visual para Tour de 1 Día
           htmlResumen = `
               <div class="resumen-linea">🌴 <strong>Destino:</strong> ${nombreTourTxt}</div>
               <div class="resumen-linea">📍 <strong>Ruta:</strong> ${compSel}</div>
@@ -653,42 +730,34 @@ function calcular() {
               <div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>
           `;
       } else {
-          for (let i = 1; i <= diasCircuitoContador; i++) {
-              const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${i}"]`);
-              if (selectDia) {
-                  const idTourDia = selectDia.value;
-                  const nombreTourDiaTxt = catalogoToursDinamico[idTourDia] ? catalogoToursDinamico[idTourDia].txt : selectDia.options[selectDia.selectedIndex].text;
-                  const r_compDia = document.querySelector(`input[name="viaha-complemento-dia-${i}"]:checked`);
-                  const compSelDia = r_compDia ? r_compDia.value : "Ruta Fija Corrida";
+          circuitoEstado.forEach((diaObj, index) => {
+              const numDia = index + 1;
+              const idTourDia = diaObj.tour;
+              const nombreTourDiaTxt = catalogoToursDinamico[idTourDia] ? catalogoToursDinamico[idTourDia].txt : idTourDia;
+              const compSelDia = diaObj.complemento || "Ruta Fija Corrida";
+              const plusDiaArr = diaObj.pluses || [];
+              const plusDiaTxt = plusDiaArr.length > 0 ? plusDiaArr.join(', ') : "Ninguno";
 
-                  const checksPlusDia = document.querySelectorAll(`input[name="viaha-plus-dia-${i}"]:checked`);
-                  let plusDiaArr = [];
-                  checksPlusDia.forEach(c => plusDiaArr.push(c.value));
-                  const plusDiaTxt = plusDiaArr.length > 0 ? plusDiaArr.join(', ') : "Ninguno";
+              const desgloseDia = obtenerDesgloseTarifa(idTourDia, compSelDia, totalPasajeros);
+              granTotalCalculado += desgloseDia.totalReal;
+              granTotalSinDescuento += desgloseDia.totalSinDescuento;
 
-                  const desgloseDia = obtenerDesgloseTarifa(idTourDia, compSelDia, totalPasajeros);
-                  granTotalCalculado += desgloseDia.totalReal;
-                  granTotalSinDescuento += desgloseDia.totalSinDescuento;
-
-                  // Actualizar etiqueta de precio en el encabezado del acordeón del Día
-                  const badgeDia = document.getElementById(`precio-dia-header-${i}`);
-                  if (badgeDia) {
-                      badgeDia.innerText = `$${desgloseDia.totalReal.toLocaleString()} MXN`;
-                  }
-
-                  // Agregar tarjeta de resumen por día
-                  htmlResumen += `
-                      <div class="resumen-dia-item">
-                          <div class="resumen-dia-top">
-                              <span>☀️ Día ${i}: ${nombreTourDiaTxt}</span>
-                              <span class="resumen-dia-precio">$${desgloseDia.totalReal.toLocaleString()} MXN</span>
-                          </div>
-                          <div class="resumen-dia-detalle">📍 ${compSelDia}</div>
-                          ${plusDiaArr.length > 0 ? `<div class="resumen-dia-detalle">✨ Plus: ${plusDiaTxt}</div>` : ''}
-                      </div>
-                  `;
+              const badgeDia = document.getElementById(`precio-dia-header-${numDia}`);
+              if (badgeDia) {
+                  badgeDia.innerText = `$${desgloseDia.totalReal.toLocaleString()} MXN`;
               }
-          }
+
+              htmlResumen += `
+                  <div class="resumen-dia-item">
+                      <div class="resumen-dia-top">
+                          <span>☀️ Día ${numDia}: ${nombreTourDiaTxt}</span>
+                          <span class="resumen-dia-precio">$${desgloseDia.totalReal.toLocaleString()} MXN</span>
+                      </div>
+                      <div class="resumen-dia-detalle">📍 ${compSelDia}</div>
+                      ${plusDiaArr.length > 0 ? `<div class="resumen-dia-detalle">✨ Plus: ${plusDiaTxt}</div>` : ''}
+                  </div>
+              `;
+          });
           htmlResumen += `<div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>`;
       }
 
@@ -696,11 +765,9 @@ function calcular() {
           contenedorResumen.innerHTML = htmlResumen;
       }
 
-      // Actualizar Total Principal
       const txtDisplay = document.getElementById('total-display');
       if (txtDisplay) txtDisplay.innerText = `$${granTotalCalculado.toLocaleString()} MXN`;  
 
-      // Actualizar Desglose por Persona y Ahorro por Grupo
       const precioPorPersonaReal = Math.round(granTotalCalculado / totalPasajeros);
       const precioPorPersonaBase = Math.round(granTotalSinDescuento / totalPasajeros);
       const ahorroTotal = granTotalSinDescuento - granTotalCalculado;
@@ -732,7 +799,6 @@ function calcular() {
           if (elTipAhorro) elTipAhorro.style.display = 'block';
       }
 
-      // Analítica de interacción con Pluses
       const estado = obtenerEstadoActualConfiguracion();
       safeGtag('cambio_configuracion_plus', {
           'tour_nombre': estado.tour,
@@ -857,20 +923,16 @@ function enviarWhatsApp() {
       } else {
           mensaje = `¡Hola! Me interesa cotizar un *CIRCUITO PRIVADO MULTIDÍAS* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n📅 *Período:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos} | 👶 *Niños:* ${ninos}\n🗣️ *Idioma:* ${idiomaTexto}\n\n🗺️ *ITINERARIO PLANIFICADO:*`;
           
-          for (let i = 1; i <= diasCircuitoContador; i++) {
-              const selectDia = document.querySelector(`.picker-circuito-destino[data-dia="${i}"]`);
-              if (selectDia) {
-                  const tourDiaTxt = selectDia.options[selectDia.selectedIndex].text;
-                  const r_compDia = document.querySelector(`input[name="viaha-complemento-dia-${i}"]:checked`);
-                  const compSelDia = r_compDia ? r_compDia.value : "Ruta Fija Corrida";
-                  const checksPlusDia = document.querySelectorAll(`input[name="viaha-plus-dia-${i}"]:checked`);
-                  let plusDiaArr = [];
-                  checksPlusDia.forEach(c => plusDiaArr.push(c.value));
-                  const plusDiaTxt = plusDiaArr.length > 0 ? plusDiaArr.join(', ') : "Ninguno";
+          circuitoEstado.forEach((diaObj, index) => {
+              const numDia = index + 1;
+              const datosTour = catalogoToursDinamico[diaObj.tour];
+              const tourDiaTxt = datosTour ? datosTour.txt.toUpperCase() : diaObj.tour;
+              const compSelDia = diaObj.complemento || "Ruta Fija Corrida";
+              const plusDiaTxt = (diaObj.pluses && diaObj.pluses.length > 0) ? diaObj.pluses.join(', ') : "Ninguno";
 
-                  mensaje += `\n\n☀️ *DÍA ${i}:* ${tourDiaTxt}\n   📍 Ruta: ${compSelDia}\n   ✨ Pluses: ${plusDiaTxt}`;
-              }
-          }
+              mensaje += `\n\n☀️ *DÍA ${numDia}:* ${tourDiaTxt}\n   📍 Ruta: ${compSelDia}\n   ✨ Pluses: ${plusDiaTxt}`;
+          });
+
           mensaje += `\n\n💵 *Por persona:* ${precioUnitario}\n💰 *TOTAL ESTIMADO DEL CIRCUITO:* ${total}\n\n¿Tienen disponibilidad para coordinar estos días con el equipo?`;
       }
        
