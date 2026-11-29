@@ -1178,13 +1178,6 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     #viaha-col-configurador { display: block !important; grid-column: 2 !important; }  
     #viaha-col-cotizador { grid-column: 3 !important; }  
 
-    /* LÓGICA BLINDADA DE ISOLOGOS EN PANTALLAS ULTRA-ANCHAS */ 
-    .decoracion-flotante { display: none !important; }  
-
-    @media (min-width: 1900px) { 
-        .decoracion-flotante { 
-            display: block !important; 
-            z-index: 1 !important;
-        } 
-    } 
+    /* ISOLOGOS LATERALES FLOTANTES ACTIVADOS EN ESCRITORIO */ 
+    .decoracion-flotante { display: block !important; z-index: 1 !important; }  
 }
