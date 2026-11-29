@@ -138,13 +138,17 @@
                      <input type="text" id="nombre-cliente" placeholder="Escribe tu nombre completo..."> 
                  </div> 
 
-                 <div class="box-personalizacion">
-                     <div class="titulo-interactivo">🗣️ Idioma</div>
-                     <label class="opcion-item"><input type="radio" name="viaha-idioma-global" value="Español" checked onclick="document.getElementById('wrapper-otro-idioma-global').style.display='none'"> <span>Español</span></label>
-                     <label class="opcion-item"><input type="radio" name="viaha-idioma-global" value="Inglés" onclick="document.getElementById('wrapper-otro-idioma-global').style.display='none'"> <span>Inglés</span></label>
-                     <label class="opcion-item"><input type="radio" name="viaha-idioma-global" value="Francés" onclick="document.getElementById('wrapper-otro-idioma-global').style.display='none'"> <span>Francés</span></label>
-                     <label class="opcion-item"><input type="radio" name="viaha-idioma-global" value="Otro" onclick="document.getElementById('wrapper-otro-idioma-global').style.display='block'"> <span>Otro idioma</span></label>
-                     <div id="wrapper-otro-idioma-global" style="display:none;"><input type="text" id="input-otro-idioma-global" class="input-otro-idioma" placeholder="Especificar idioma..."></div>
+                 <div class="form-group">
+                     <label class="input-label">🗣️ Idioma del Guía</label>
+                     <select id="select-idioma-global" class="tour-picker" onchange="toggleOtroIdioma(this.value)">
+                         <option value="Español" selected>Español</option>
+                         <option value="Inglés">Inglés</option>
+                         <option value="Francés">Francés</option>
+                         <option value="Otro">Otro idioma...</option>
+                     </select>
+                     <div id="wrapper-otro-idioma-global" style="display:none; margin-top: 8px;">
+                         <input type="text" id="input-otro-idioma-global" class="input-otro-idioma" placeholder="Especificar idioma...">
+                     </div>
                  </div>
                     
                  <div class="form-group"> 
