@@ -469,33 +469,68 @@ body {
 }  
 .dynamic-tour-logo-container img { width: 100% !important; height: 100% !important; object-fit: contain !important; } 
 
-.lang-switch-container { display: flex; justify-content: flex-end; align-items: center; gap: 15px; margin-bottom: 15px; }  
+.lang-switch-container { 
+    display: flex; 
+    justify-content: flex-end; 
+    align-items: center; 
+    flex-wrap: wrap;
+    gap: 10px; 
+    margin-bottom: 15px; 
+}  
 
 #lang-switch { 
-    padding: 8px 12px; 
+    padding: 7px 12px; 
     border-radius: 8px; 
     border: 2px solid var(--turquesa); 
     background-color: var(--light-bg); 
     color: var(--text); 
     font-family: 'Big Shoulders Text', sans-serif; 
     font-weight: bold; 
+    font-size: 15px;
     cursor: pointer; 
 }  
 
 .btn-agendar-top { 
-    display: inline-block; 
+    display: inline-flex; 
+    align-items: center;
+    gap: 5px;
     background-color: transparent; 
     border: 2px solid var(--turquesa-dark); 
     color: var(--text); 
-    padding: 6px 14px; 
+    padding: 6px 13px; 
     border-radius: 8px; 
     font-family: 'Big Shoulders Text', sans-serif; 
     font-weight: bold; 
     font-size: 15px; 
     cursor: pointer; 
     transition: all 0.3s ease; 
+    white-space: nowrap;
 } 
 .btn-agendar-top:hover { background-color: var(--executive-dark); border-color: var(--executive-dark); } 
+
+.btn-quienes-top {
+    border-color: var(--turquesa);
+    background-color: var(--light-bg);
+}
+.btn-quienes-top:hover {
+    background-color: var(--turquesa);
+    border-color: var(--turquesa);
+}
+
+@media (max-width: 480px) {
+    .lang-switch-container {
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .btn-agendar-top {
+        padding: 6px 9px;
+        font-size: 14px;
+    }
+    #lang-switch {
+        padding: 6px 8px;
+        font-size: 14px;
+    }
+}
 
 .section-title { 
     color: var(--text); 
@@ -912,7 +947,7 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
 } 
 
 /* ========================================================================== 
-    MODALES PERSONALIZADOS (AGENDA Y ALERTAS DE VALIDACIÓN)
+    MODALES PERSONALIZADOS (AGENDA, QUIÉNES SOMOS Y ALERTAS)
    ========================================================================== */ 
 .modal-agenda-wrapper { 
     position: fixed; 
@@ -920,22 +955,154 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     left: 0; 
     width: 100%; 
     height: 100%; 
-    background: rgba(85,85,84,0.6); 
-    z-index: 1000; 
+    background: rgba(85,85,84,0.65); 
+    backdrop-filter: blur(2px);
+    z-index: 1500; 
     display: none; 
     align-items: center; 
     justify-content: center; 
+    padding: 16px;
+    box-sizing: border-box;
 } 
 
 .modal-agenda-contenido { 
     background: var(--white); 
     padding: 25px; 
     border-radius: 20px; 
-    width: 90%; 
+    width: 100%; 
     max-width: 500px; 
+    max-height: 90vh;
+    overflow-y: auto;
     position: relative; 
-    box-shadow: 0 10px 30px rgba(0,0,0,0.2); 
+    box-shadow: 0 15px 40px rgba(0,0,0,0.22); 
+    animation: popInAlerta 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 } 
+
+.modal-quienes-card {
+    max-width: 640px;
+}
+
+.quienes-video-wrapper {
+    position: relative;
+    width: 100%;
+    padding-bottom: 56.25%; /* Relación 16:9 */
+    border-radius: 14px;
+    overflow: hidden;
+    background-color: #1f1f1f;
+    margin: 15px 0;
+    border: 2px solid var(--executive-dark);
+}
+
+.quienes-video-wrapper iframe,
+.quienes-video-wrapper video {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+    object-fit: cover;
+}
+
+.quienes-historia-texto {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 15.5px;
+    line-height: 1.6;
+    color: var(--text);
+    text-align: left;
+    margin: 14px 0;
+}
+
+.quienes-pilares-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 15px 0;
+}
+@media (min-width: 540px) {
+    .quienes-pilares-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+.quienes-pilar-item {
+    background-color: var(--light-bg);
+    border: 1px solid var(--executive-dark);
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+}
+
+.quienes-pilar-icono {
+    font-size: 24px;
+    margin-bottom: 4px;
+}
+
+.quienes-pilar-titulo {
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text);
+    margin-bottom: 4px;
+}
+
+.quienes-pilar-desc {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: #555554;
+}
+
+.quienes-acciones-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 18px;
+}
+@media (min-width: 500px) {
+    .quienes-acciones-row {
+        flex-direction: row;
+    }
+}
+
+.btn-quienes-secundario {
+    flex: 1;
+    background-color: var(--light-bg);
+    border: 2px solid var(--turquesa-dark);
+    color: var(--text);
+    padding: 13px;
+    border-radius: 12px;
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+.btn-quienes-secundario:hover {
+    background-color: var(--executive-dark);
+    border-color: var(--executive-dark);
+}
+
+.btn-link-quienes {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--text);
+    font-family: 'Big Shoulders Text', sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-decoration-color: var(--turquesa);
+    text-underline-offset: 3px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+.btn-link-quienes:hover {
+    color: #000000;
+}
 
 .btn-cerrar-modal { 
     position: absolute; 
@@ -946,6 +1113,7 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     font-size: 30px; 
     cursor: pointer; 
     color: var(--text); 
+    z-index: 10;
 } 
 
 .modal-alerta-overlay {
@@ -1280,10 +1448,7 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     .container.modo-single-activo #viaha-col-configurador { display: block !important; grid-column: 2 !important; grid-row: 1 !important; }  
     .container.modo-single-activo #viaha-col-cotizador { grid-column: 3 !important; grid-row: 1 !important; }  
 
-    /* MODO CIRCUITO VÍA HÁ EN PC:
-       - Col 1: Galería + Descripción (row 1) y Cotiza tu grupo debajo (row 2)
-       - Col 2: Itinerario del Circuito por Días (span 2 filas)
-       - Col 3: Resumen de Selección + Total + WhatsApp (span 2 filas) */
+    /* MODO CIRCUITO VÍA HÁ EN PC */
     .container.modo-circuito-activo #viaha-col-info { 
         grid-column: 1 !important; 
         grid-row: 1 !important; 
