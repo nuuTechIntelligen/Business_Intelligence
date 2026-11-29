@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Selector de Idioma + Estado Persistente en Circuito + Desglose + Resumen + Apps Script
+ * Versión Estable - Resumen con Incluye/No Incluye en 1 Día y Circuito + Estado Persistente + Desglose + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -724,6 +724,23 @@ function calcular() {
               <div class="resumen-linea">📍 <strong>Ruta:</strong> ${compSel}</div>
               <div class="resumen-linea">✨ <strong>Pluses:</strong> ${plusTxt}</div>
               <div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>
+              <div class="resumen-inc-no-inc">
+                  <div class="resumen-inc-bloque">
+                      <div class="resumen-inc-titulo">🟢 Incluye</div>
+                      <ul class="resumen-inc-lista">
+                          <li>Transporte privado desde tu hospedaje.</li>
+                          <li>Guía Federal Certificado.</li>
+                          <li>Hielera con agua, estacionamientos y peajes.</li>
+                      </ul>
+                  </div>
+                  <div class="resumen-inc-bloque">
+                      <div class="resumen-inc-titulo">🔴 No Incluye</div>
+                      <ul class="resumen-inc-lista">
+                          <li>Entradas a los sitios arqueológicos o cenotes.</li>
+                          <li>Alimentos no especificados.</li>
+                      </ul>
+                  </div>
+              </div>
           `;
       } else {
           circuitoEstado.forEach((diaObj, index) => {
@@ -754,7 +771,26 @@ function calcular() {
                   </div>
               `;
           });
-          htmlResumen += `<div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>`;
+          htmlResumen += `
+              <div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>
+              <div class="resumen-inc-no-inc">
+                  <div class="resumen-inc-bloque">
+                      <div class="resumen-inc-titulo">🟢 Incluye el Circuito</div>
+                      <ul class="resumen-inc-lista">
+                          <li>Transporte privado desde tu hospedaje.</li>
+                          <li>Guía Federal Certificado.</li>
+                          <li>Hielera con agua, estacionamientos y peajes.</li>
+                      </ul>
+                  </div>
+                  <div class="resumen-inc-bloque">
+                      <div class="resumen-inc-titulo">🔴 No Incluye</div>
+                      <ul class="resumen-inc-lista">
+                          <li>Entradas a sitios arqueológicos o cenotes.</li>
+                          <li>Hospedaje y alimentos no especificados.</li>
+                      </ul>
+                  </div>
+              </div>
+          `;
       }
 
       if (contenedorResumen) {
