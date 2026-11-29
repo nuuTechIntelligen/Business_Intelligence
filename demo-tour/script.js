@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Selector de Tour Activo en Circuito + Itinerario en Col 1 + Título Resumen en Col 3
+ * Versión Estable - Persistencia LocalStorage + Nombre y Fecha en Resumen + WhatsApp Completo + Apps Script
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -11,14 +11,19 @@ let fechaSeleccionada = "";
 let idiomaActual = "es";        
 
 let modalidadActiva = 'single';
+let singleTourSeleccionado = "";
+let singleComplementoSeleccionado = "";
 let circuitoEstado = []; // Estado persistente por cada día del circuito
 let pasoActual = 1; 
 let elementoEnfocarTrasAlerta = null; 
 let ocasionEspecialSeleccionada = "Cumpleaños"; 
+let restaurandoEstado = false; // Evita sobrescribir localStorage mientras se restaura
 
 // CACHÉ DE BASE DE DATOS E INTERFAZ
 let fechasBloqueadasGlobal = [];
 let catalogoToursDinamico = {}; 
+
+const STORAGE_KEY = 'viaha_cotizador_estado_v1';
 
 // OPERACIÓN SEGURA DE ANALÍTICAS
 const safeGtag = (eventName, params) => {
@@ -32,6 +37,54 @@ const safeGtag = (eventName, params) => {
         console.error("Error al enviar métricas a Analytics:", e);
     }
 };
+
+/* ==========================================================================
+   PERSISTENCIA DE ESTADO EN LOCALSTORAGE (AL RECARGAR LA PÁGINA)
+   ========================================================================== */
+function guardarEstadoEnNavegador() {
+    if (restaurandoEstado) return;
+    try {
+        const selectTour = document.getElementById('tour-select');
+        const rComp = document.querySelector('input[name="viaha-complemento"]:checked');
+        const nombreInput = document.getElementById('nombre-cliente');
+        const selectIdioma = document.getElementById('select-idioma-global');
+        const inputOtroIdioma = document.getElementById('input-otro-idioma-global');
+        const checkOcasion = document.getElementById('check-ocasion-especial');
+        const inputOtraOcasion = document.getElementById('input-otra-ocasion');
+
+        const estadoGuardar = {
+            modalidadActiva,
+            singleTour: selectTour ? selectTour.value : singleTourSeleccionado,
+            singleComplemento: rComp ? rComp.value : singleComplementoSeleccionado,
+            circuitoEstado,
+            nombreCliente: nombreInput ? nombreInput.value : "",
+            idiomaGuia: selectIdioma ? selectIdioma.value : "Español",
+            otroIdioma: inputOtroIdioma ? inputOtroIdioma.value : "",
+            fechaSeleccionada,
+            adultos,
+            ninos,
+            ocasionActiva: checkOcasion ? checkOcasion.checked : false,
+            ocasionTipo: ocasionEspecialSeleccionada,
+            otraOcasion: inputOtraOcasion ? inputOtraOcasion.value : "",
+            idiomaInterfaz: idiomaActual
+        };
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(estadoGuardar));
+    } catch (e) {
+        console.warn("No se pudo guardar en localStorage:", e);
+    }
+}
+
+function cargarEstadoDesdeNavegador() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+    } catch (e) {
+        console.warn("No se pudo leer localStorage:", e);
+        return null;
+    }
+}
 
 /* ==========================================================================
    SISTEMA DE AVISOS PERSONALIZADOS (REEMPLAZA ALERT() NATIVO)
@@ -105,7 +158,7 @@ function seleccionarOcasion(valor) {
     if (wrapperOtra) {
         if (valor === 'Otro') {
             wrapperOtra.style.display = 'block';
-            if (inputOtra) inputOtra.focus();
+            if (inputOtra && !restaurandoEstado) inputOtra.focus();
         } else {
             wrapperOtra.style.display = 'none';
         }
@@ -124,6 +177,36 @@ function obtenerTextoOcasionEspecial() {
         return textoLibre ? `Otra ocasión (${textoLibre})` : "Otra ocasión especial";
     }
     return ocasionEspecialSeleccionada;
+}
+
+function obtenerIdiomaGuiaTexto() {
+    const selectIdioma = document.getElementById('select-idioma-global');
+    let idiomaTexto = selectIdioma ? selectIdioma.value : "Español";
+    if (idiomaTexto === "Otro") {
+        const inputOtro = document.getElementById('input-otro-idioma-global');
+        const valOtro = inputOtro ? inputOtro.value.trim() : "";
+        idiomaTexto = valOtro ? `Otro (${valOtro})` : "Otro (Por definir)";
+    }
+    return idiomaTexto;
+}
+
+function obtenerFechaFormateadaResumen() {
+    if (!fechaSeleccionada) return "Por definir";
+    // Convierte "2026-12-05" o "2026-12-05 to 2026-12-07" a formato legible DD/MM/YYYY
+    const formatearParte = (iso) => {
+        const partes = iso.trim().split('-');
+        if (partes.length === 3) return `${partes[2]}/${partes[1]}/${partes[0]}`;
+        return iso;
+    };
+    if (fechaSeleccionada.includes(' to ')) {
+        const [inicio, fin] = fechaSeleccionada.split(' to ');
+        return `Del ${formatearParte(inicio)} al ${formatearParte(fin)}`;
+    }
+    if (fechaSeleccionada.includes(' a ')) {
+        const [inicio, fin] = fechaSeleccionada.split(' a ');
+        return `Del ${formatearParte(inicio)} al ${formatearParte(fin)}`;
+    }
+    return formatearParte(fechaSeleccionada);
 }
 
 // Captura de estado actual completo para Looker Studio
@@ -209,7 +292,7 @@ function actualizarComplementoDiaCircuito(dia, valorComplemento) {
 /* ==========================================================================
    FUNCIONES DE INTERFAZ PRINCIPALES 
    ========================================================================== */
-function cambiarModalidad(tipo) {
+function cambiarModalidad(tipo, conservarFecha = false) {
     try {
         modalidadActiva = tipo;
         
@@ -235,13 +318,15 @@ function cambiarModalidad(tipo) {
                 mainContainer.classList.remove('modo-single-activo'); 
             }
             inicializarEstadoCircuitoSiVacio();
-            irPaso(1); 
+            if (!restaurandoEstado) irPaso(1); 
         }
         
         renderizarEstructuraSegunModalidad();
-        actualizarDependenciasFecha(); 
+        actualizarDependenciasFecha(conservarFecha); 
 
-        safeGtag('cambio_modalidad_cotizador', { 'modalidad_activa': tipo });
+        if (!restaurandoEstado) {
+            safeGtag('cambio_modalidad_cotizador', { 'modalidad_activa': tipo });
+        }
     } catch (err) {
         console.error("⚠️ Error controlado en cambiarModalidad:", err.message);
     }
@@ -284,11 +369,109 @@ async function inicializarSistema() {
       try {          
           await cargarBloqueos();  
           await descargarYProcesarCatalogo(); 
-          actualizarDependenciasFecha(); 
+          restaurarEstadoPrevio();
       } catch (error) {  
           console.error("❌ Error Crítico en inicialización:", error.message);  
       }  
 }  
+
+function restaurarEstadoPrevio() {
+    const guardado = cargarEstadoDesdeNavegador();
+    if (!guardado) {
+        actualizarDependenciasFecha(false);
+        return;
+    }
+
+    restaurandoEstado = true;
+    try {
+        // 1. Restaurar datos personales y contadores
+        if (typeof guardado.nombreCliente === 'string') {
+            const elNombre = document.getElementById('nombre-cliente');
+            if (elNombre) elNombre.value = guardado.nombreCliente;
+        }
+
+        if (guardado.idiomaGuia) {
+            const elIdioma = document.getElementById('select-idioma-global');
+            if (elIdioma) {
+                elIdioma.value = guardado.idiomaGuia;
+                toggleOtroIdioma(guardado.idiomaGuia);
+            }
+            if (guardado.idiomaGuia === 'Otro' && guardado.otroIdioma) {
+                const elOtroIdioma = document.getElementById('input-otro-idioma-global');
+                if (elOtroIdioma) elOtroIdioma.value = guardado.otroIdioma;
+            }
+        }
+
+        if (typeof guardado.adultos === 'number' && guardado.adultos >= 2) {
+            adultos = guardado.adultos;
+            const elAd = document.getElementById('qty-adultos');
+            if (elAd) elAd.innerText = adultos;
+        }
+
+        if (typeof guardado.ninos === 'number' && guardado.ninos >= 0) {
+            ninos = guardado.ninos;
+            const elNi = document.getElementById('qty-ninos');
+            if (elNi) elNi.innerText = ninos;
+        }
+
+        // 2. Restaurar Ocasión Especial
+        if (guardado.ocasionActiva) {
+            const checkOc = document.getElementById('check-ocasion-especial');
+            if (checkOc) {
+                checkOc.checked = true;
+                toggleOcasionEspecial();
+            }
+            if (guardado.ocasionTipo) {
+                seleccionarOcasion(guardado.ocasionTipo);
+            }
+            if (guardado.ocasionTipo === 'Otro' && guardado.otraOcasion) {
+                const elOtraOc = document.getElementById('input-otra-ocasion');
+                if (elOtraOc) elOtraOc.value = guardado.otraOcasion;
+            }
+        }
+
+        // 3. Restaurar configuración de Tour de 1 Día y Circuito
+        if (guardado.singleTour && catalogoToursDinamico[guardado.singleTour]) {
+            singleTourSeleccionado = guardado.singleTour;
+            const elTour = document.getElementById('tour-select');
+            if (elTour) elTour.value = guardado.singleTour;
+        }
+        if (guardado.singleComplemento) {
+            singleComplementoSeleccionado = guardado.singleComplemento;
+        }
+
+        if (Array.isArray(guardado.circuitoEstado) && guardado.circuitoEstado.length >= 2) {
+            // Filtrar solo tours válidos que sigan activos en el catálogo
+            const validos = guardado.circuitoEstado.filter(d => d && catalogoToursDinamico[d.tour]);
+            if (validos.length >= 2) {
+                circuitoEstado = validos;
+            }
+        }
+
+        // 4. Restaurar fecha antes de inicializar calendario
+        fechaSeleccionada = guardado.fechaSeleccionada || "";
+
+        // 5. Aplicar modalidad activa (single o circuit) conservando la fecha restaurada
+        const mod = (guardado.modalidadActiva === 'circuit') ? 'circuit' : 'single';
+        cambiarModalidad(mod, true);
+
+        // Si había una fecha guardada, asignarla visualmente al flatpickr recién creado
+        if (fechaSeleccionada && fp) {
+            if (fechaSeleccionada.includes(' to ')) {
+                const fechasArr = fechaSeleccionada.split(' to ').map(f => f.trim());
+                fp.setDate(fechasArr, false);
+            } else {
+                fp.setDate(fechaSeleccionada, false);
+            }
+        }
+
+    } catch (e) {
+        console.warn("Error al restaurar estado:", e);
+    } finally {
+        restaurandoEstado = false;
+        calcular();
+    }
+}
 
 async function descargarYProcesarCatalogo() {
     try {
@@ -419,18 +602,20 @@ function obtenerDesgloseTarifa(tour, complemento, pasajeros) {
     };
 }
 
-function actualizarDependenciasFecha() {
+function actualizarDependenciasFecha(conservarFecha = false) {
     calcular(); 
-    inicializarCalendario(); 
+    inicializarCalendario(conservarFecha); 
     
-    const estado = obtenerEstadoActualConfiguracion();
-    safeGtag('cambio_configuracion_ruta', {
-        'tour_nombre': estado.tour,
-        'ruta_complemento': estado.ruta
-    });
+    if (!restaurandoEstado) {
+        const estado = obtenerEstadoActualConfiguracion();
+        safeGtag('cambio_configuracion_ruta', {
+            'tour_nombre': estado.tour,
+            'ruta_complemento': estado.ruta
+        });
+    }
 }
 
-function inicializarCalendario() {  
+function inicializarCalendario(conservarFecha = false) {  
       const campoFecha = document.getElementById('fecha-reserva');  
       if (!campoFecha) return;  
       
@@ -456,8 +641,10 @@ function inicializarCalendario() {
 
       if (fp) {
           fp.destroy();
-          document.getElementById('fecha-reserva').value = ""; 
-          fechaSeleccionada = "";
+          if (!conservarFecha) {
+              document.getElementById('fecha-reserva').value = ""; 
+              fechaSeleccionada = "";
+          }
       }   
 
       fp = flatpickr(campoFecha, {  
@@ -487,7 +674,8 @@ function inicializarCalendario() {
                       fechaSeleccionada = "";
                   } 
               }
-              safeGtag('seleccion_fecha_viaje', { 'rango_fechas': dateStr, 'modalidad': modalidadActiva });  
+              calcular(); // Actualiza el resumen y guarda en localStorage al elegir fecha
+              safeGtag('seleccion_fecha_viaje', { 'rango_fechas': fechaSeleccionada, 'modalidad': modalidadActiva });  
           }  
       });  
 }  
@@ -499,7 +687,6 @@ function renderizarEstructuraSegunModalidad() {
 
     if (Object.keys(catalogoToursDinamico).length === 0) return;
 
-    // El selector superior de tours permanece siempre visible para explorar fotos y descripciones
     if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'block';
 
     if (modalidadActiva === 'single') {
@@ -578,6 +765,7 @@ function renderizarCamposSingle() {
     if (!select || !target) return;
     
     const tour = select.value;
+    singleTourSeleccionado = tour;
     const datos = catalogoToursDinamico[tour];
     if (!datos) return;
 
@@ -585,15 +773,22 @@ function renderizarCamposSingle() {
     if (datos.complementos.length > 0) {
         let stringTituloComplemento = (tour === 'coloradas') ? "✨ Este tour contempla:" : "📍 Personaliza tu Ruta (Elige 1)";
 
+        // Verificar si el complemento guardado pertenece a este tour
+        const compValido = datos.complementos.includes(singleComplementoSeleccionado)
+            ? singleComplementoSeleccionado
+            : datos.complementos[0];
+
         html += `<div class="box-personalizacion" style="margin-bottom:0;"><div class="titulo-interactivo">${stringTituloComplemento}</div>`;
-        datos.complementos.forEach((comp, index) => {
-            html += `<label class="opcion-item"><input type="radio" name="viaha-complemento" value="${comp}" ${index === 0 ? 'checked' : ''} onchange="actualizarDependenciasFecha()"><span>${comp}</span></label>`;
+        datos.complementos.forEach((comp) => {
+            const isChecked = (comp === compValido);
+            html += `<label class="opcion-item"><input type="radio" name="viaha-complemento" value="${comp}" ${isChecked ? 'checked' : ''} onchange="seleccionarComplementoSingle(this.value)"><span>${comp}</span></label>`;
         });
         if (tour === 'celestun') {
             html += `<div class="viaha-nota-estacional" style="margin: 12px 0 0 0;">🦩 Nota: La temporada de avistamiento de Flamencos en esta reserva natural es de Noviembre a Febrero.</div>`;
         }
         html += `</div>`;
     } else {
+        singleComplementoSeleccionado = "Ruta Fija Corrida";
         html += `<div class="box-personalizacion" style="border-style: dashed; margin-bottom:0;"><div class="titulo-interactivo">📋 Ruta Integrada Completa</div><p style="font-size:15px; margin:0;">Este itinerario incluye toda la ruta clásica optimizada.</p>`;
         if (tour === 'celestun') {
             html += `<div class="viaha-nota-estacional" style="margin: 12px 0 0 0;">🦩 Nota: La temporada de avistamiento de Flamencos en esta reserva natural es de Noviembre a Febrero.</div>`;
@@ -602,6 +797,11 @@ function renderizarCamposSingle() {
     }
 
     target.innerHTML = html;
+}
+
+function seleccionarComplementoSingle(valor) {
+    singleComplementoSeleccionado = valor;
+    actualizarDependenciasFecha();
 }
 
 function renderizarCamposDiaCircuito(dia, tour) {
@@ -719,6 +919,7 @@ function actualizarInterfazSingle() {
       mostrarTarjetaCatalogo(selectedTour);
 
       if (modalidadActiva === 'single') {
+          singleTourSeleccionado = selectedTour;
           renderizarCamposSingle();  
           actualizarLogosDinamicos();  
           actualizarDependenciasFecha(); 
@@ -734,7 +935,7 @@ function mostrarTarjetaCatalogo(idTour) {
     
     activarAutoplayCarrusel(idTour);
     
-    if(catalogoToursDinamico[idTour]) {
+    if(catalogoToursDinamico[idTour] && !restaurandoEstado) {
         safeGtag('visualizacion_producto_tour', { 
             'id_destino': idTour, 
             'nombre_destino': catalogoToursDinamico[idTour].txt,
@@ -765,6 +966,11 @@ function calcular() {
       let granTotalSinDescuento = 0;
       const totalPasajeros = adultos + ninos;
       const contenedorResumen = document.getElementById('resumen-seleccion-contenido');
+      
+      const elNombre = document.getElementById('nombre-cliente');
+      const nombreClienteTxt = (elNombre && elNombre.value.trim() !== "") ? elNombre.value.trim() : "Por definir";
+      const idiomaGuiaTxt = obtenerIdiomaGuiaTexto();
+      const fechaResumenTxt = obtenerFechaFormateadaResumen();
       const ocasionTxt = obtenerTextoOcasionEspecial();
       let htmlOcasionResumen = ocasionTxt ? `<div class="resumen-ocasion-tag">🎉 Ocasión Especial: ${ocasionTxt}</div>` : "";
       let htmlResumen = "";
@@ -782,8 +988,11 @@ function calcular() {
           granTotalSinDescuento = desglose.totalSinDescuento;
 
           htmlResumen = `
+              <div class="resumen-linea">👤 <strong>Cliente:</strong> ${nombreClienteTxt}</div>
               <div class="resumen-linea">🌴 <strong>Destino:</strong> ${nombreTourTxt}</div>
               <div class="resumen-linea">📍 <strong>Ruta:</strong> ${compSel}</div>
+              <div class="resumen-linea">🗣️ <strong>Idioma del guía:</strong> ${idiomaGuiaTxt}</div>
+              <div class="resumen-linea">📅 <strong>Fecha:</strong> ${fechaResumenTxt}</div>
               <div class="resumen-grupo-footer">👥 Grupo: ${adultos} Adultos${ninos > 0 ? `, ${ninos} Niños` : ''}</div>
               ${htmlOcasionResumen}
               <div class="resumen-inc-no-inc">
@@ -805,6 +1014,12 @@ function calcular() {
               </div>
           `;
       } else {
+          htmlResumen += `
+              <div class="resumen-linea">👤 <strong>Cliente:</strong> ${nombreClienteTxt}</div>
+              <div class="resumen-linea">🗣️ <strong>Idioma del guía:</strong> ${idiomaGuiaTxt}</div>
+              <div class="resumen-linea" style="margin-bottom: 10px;">📅 <strong>Período:</strong> ${fechaResumenTxt}</div>
+          `;
+
           circuitoEstado.forEach((diaObj, index) => {
               const numDia = index + 1;
               const idTourDia = diaObj.tour;
@@ -890,6 +1105,9 @@ function calcular() {
           if (elBadgeAhorro) elBadgeAhorro.style.display = 'none';
           if (elTipAhorro) elTipAhorro.style.display = 'block';
       }
+
+      // Guardar el estado actual en localStorage para conservarlo al recargar
+      guardarEstadoEnNavegador();
 }  
 
 function cambiarCant(tipo, cambio) {  
@@ -963,7 +1181,7 @@ function cambiarIdioma() {
       });  
   
       renderizarEstructuraSegunModalidad();  
-      actualizarDependenciasFecha(); 
+      actualizarDependenciasFecha(true); 
       safeGtag('cambio_idioma_plataforma', { 'idioma_activo': idiomaActual });  
 }  
 
@@ -989,10 +1207,11 @@ function toggleOtroIdioma(valor) {
 
     if (valor === 'Otro') {
         wrapperOtro.style.display = 'block';
-        if (inputOtro) inputOtro.focus();
+        if (inputOtro && !restaurandoEstado) inputOtro.focus();
     } else {
         wrapperOtro.style.display = 'none';
     }
+    calcular();
 }
 
 function enviarWhatsApp() {  
@@ -1011,13 +1230,8 @@ function enviarWhatsApp() {
 
       const total = document.getElementById('total-display').innerText;  
       const precioUnitario = document.getElementById('precio-por-persona').innerText;
-      const selectIdioma = document.getElementById('select-idioma-global');
-      let idiomaTexto = selectIdioma ? selectIdioma.value : "Español";
-      if (idiomaTexto === "Otro") {
-          const inputOtro = document.getElementById('input-otro-idioma-global').value.trim();
-          idiomaTexto = inputOtro ? `Otro (${inputOtro})` : "Otro (No especificado)";
-      }
-
+      const idiomaTexto = obtenerIdiomaGuiaTexto();
+      const fechaLegible = obtenerFechaFormateadaResumen();
       const ocasionTexto = obtenerTextoOcasionEspecial();
       const lineaOcasionWa = ocasionTexto ? `\n🎉 *Ocasión Especial:* ${ocasionTexto}` : "";
 
@@ -1025,26 +1239,28 @@ function enviarWhatsApp() {
       let mensaje = "";
 
       if (modalidadActiva === 'single') {
-          mensaje = `¡Hola! Me interesa reservar un tour *PRIVADO* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n🌴 *Tour:* ${estadoAnaliticoFinal.tour}\n📍 *Ruta:* ${estadoAnaliticoFinal.ruta}\n🗣️ *Idioma:* ${idiomaTexto}\n📅 *Fecha:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos}\n👶 *Niños:* ${ninos}${lineaOcasionWa}\n💵 *Por persona:* ${precioUnitario}\n💰 *Total estimado:* ${total}\n\n¿Tienen disponibilidad?`;
+          mensaje = `¡Hola! Me interesa reservar un *TOUR PRIVADO DE 1 DÍA* con *VÍA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n🌴 *Destino:* ${estadoAnaliticoFinal.tour}\n📍 *Ruta seleccionada:* ${estadoAnaliticoFinal.ruta}\n🗣️ *Idioma del guía:* ${idiomaTexto}\n📅 *Fecha del recorrido:* ${fechaLegible}\n👥 *Grupo:* ${adultos} Adultos, ${ninos} Niños${lineaOcasionWa}\n💵 *Inversión por persona:* ${precioUnitario}\n💰 *Total estimado:* ${total}\n\n¿Tienen disponibilidad para esta fecha?`;
       } else {
-          mensaje = `¡Hola! Me interesa cotizar un *CIRCUITO PRIVADO MULTIDÍAS* con *VIA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n📅 *Período:* ${fechaSeleccionada}\n👥 *Adultos:* ${adultos} | 👶 *Niños:* ${ninos}\n🗣️ *Idioma:* ${idiomaTexto}${lineaOcasionWa}\n\n🗺️ *ITINERARIO PLANIFICADO:*`;
+          mensaje = `¡Hola! Me interesa cotizar un *CIRCUITO PRIVADO MULTIDÍAS* con *VÍA HA' MÉXICO*:\n\n👤 *Nombre:* ${nombre}\n🗣️ *Idioma del guía:* ${idiomaTexto}\n📅 *Período del circuito:* ${fechaLegible}\n👥 *Grupo:* ${adultos} Adultos, ${ninos} Niños${lineaOcasionWa}\n\n🗺️ *ITINERARIO PLANIFICADO (${circuitoEstado.length} DÍAS):*`;
           
+          const totalPasajeros = adultos + ninos;
           circuitoEstado.forEach((diaObj, index) => {
               const numDia = index + 1;
               const datosTour = catalogoToursDinamico[diaObj.tour];
               const tourDiaTxt = datosTour ? datosTour.txt.toUpperCase() : diaObj.tour;
               const compSelDia = diaObj.complemento || "Ruta Fija Corrida";
+              const desgloseDia = obtenerDesgloseTarifa(diaObj.tour, compSelDia, totalPasajeros);
 
-              mensaje += `\n\n☀️ *DÍA ${numDia}:* ${tourDiaTxt}\n   📍 Ruta: ${compSelDia}`;
+              mensaje += `\n\n☀️ *DÍA ${numDia}:* ${tourDiaTxt}\n   📍 Ruta: ${compSelDia}\n   💲 Subtotal día: $${desgloseDia.totalReal.toLocaleString()} MXN`;
           });
 
-          mensaje += `\n\n💵 *Por persona:* ${precioUnitario}\n💰 *TOTAL ESTIMADO DEL CIRCUITO:* ${total}\n\n¿Tienen disponibilidad para coordinar estos días con el equipo?`;
+          mensaje += `\n\n💵 *Inversión por persona:* ${precioUnitario}\n💰 *TOTAL ESTIMADO DEL CIRCUITO:* ${total}\n\n¿Tienen disponibilidad para coordinar estos días con el equipo?`;
       }
        
       safeGtag('conversion_reserva_click', {  
           'destination_selected': estadoAnaliticoFinal.tour,
           'route_complement': estadoAnaliticoFinal.ruta,
-          'tour_language_required': idiomaActual,
+          'tour_language_required': idiomaTexto,
           'special_occasion': ocasionTexto || "Ninguna",
           'total_value_numeric': parseFloat(total.replace(/[^0-9.-]+/g,"")) || 0,
           'adults_count': adultos,
