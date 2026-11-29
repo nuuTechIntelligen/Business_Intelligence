@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Layout PC 3 Columnas Unificado + Ocasión Especial Híbrida + Alertas + Apps Script
+ * Versión Estable - Selector de Tour Activo en Circuito + Itinerario en Col 1 + Título Resumen en Col 3
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -155,7 +155,7 @@ function obtenerEstadoActualConfiguracion() {
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNXsaEpkhCQbpALI6MGvwRxRKb7UjgHjo5IGMtVCgqfdGzGG1OyBM3_h58kNN0G1up/exec';
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 
@@ -499,8 +499,10 @@ function renderizarEstructuraSegunModalidad() {
 
     if (Object.keys(catalogoToursDinamico).length === 0) return;
 
+    // El selector superior de tours permanece siempre visible para explorar fotos y descripciones
+    if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'block';
+
     if (modalidadActiva === 'single') {
-        if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'block';
         if(contenedorSingleInterno) contenedorSingleInterno.style.display = 'block';
         if(contenedorCentralAcordeones) {
             contenedorCentralAcordeones.style.display = 'none';
@@ -512,7 +514,6 @@ function renderizarEstructuraSegunModalidad() {
         const select = document.getElementById('tour-select');
         if(select) mostrarTarjetaCatalogo(select.value);
     } else {
-        if(contenedorSuperiorSelector) contenedorSuperiorSelector.style.display = 'none';
         if(contenedorSingleInterno) {
             contenedorSingleInterno.style.display = 'none';
             contenedorSingleInterno.innerHTML = '';
@@ -563,6 +564,8 @@ function renderizarEstructuraSegunModalidad() {
         });
 
         if (circuitoEstado[0]) {
+            const selectTop = document.getElementById('tour-select');
+            if (selectTop) selectTop.value = circuitoEstado[0].tour;
             mostrarTarjetaCatalogo(circuitoEstado[0].tour); 
         }
     }
@@ -643,6 +646,9 @@ function cambiarDestinoDiaCircuito(dia, tour) {
         };
     }
 
+    const selectTop = document.getElementById('tour-select');
+    if (selectTop) selectTop.value = tour;
+
     renderizarCamposDiaCircuito(dia, tour);
     mostrarTarjetaCatalogo(tour);
     actualizarLogosDinamicos();
@@ -689,6 +695,9 @@ function agregarDiaCircuito() {
     const nuevoElemento = document.getElementById('accordion-dia-' + nuevoDiaNum);
     if (nuevoElemento) nuevoElemento.classList.add('open');
 
+    const selectTop = document.getElementById('tour-select');
+    if (selectTop) selectTop.value = siguienteTour;
+
     mostrarTarjetaCatalogo(siguienteTour);
     actualizarDependenciasFecha(); 
 }
@@ -708,9 +717,12 @@ function actualizarInterfazSingle() {
       const selectedTour = select.value;  
        
       mostrarTarjetaCatalogo(selectedTour);
-      renderizarCamposSingle();  
-      actualizarLogosDinamicos();  
-      actualizarDependenciasFecha(); 
+
+      if (modalidadActiva === 'single') {
+          renderizarCamposSingle();  
+          actualizarLogosDinamicos();  
+          actualizarDependenciasFecha(); 
+      }
 }  
 
 function mostrarTarjetaCatalogo(idTour) {
