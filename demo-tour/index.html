@@ -22,7 +22,7 @@
 
      <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet"> 
      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"> 
-     <link rel="stylesheet" href="style.css?v=9"> 
+     <link rel="stylesheet" href="style.css?v=10"> 
 
      <!-- Google tag (gtag.js) -->
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
@@ -100,26 +100,39 @@
              <div class="grid-col-1 wizard-step active" data-step="1" id="viaha-col-info"> 
                  <div id="wrapper-selector-single-fijo" style="margin-bottom: 20px;">
                      <select id="tour-select" class="tour-picker" onchange="actualizarInterfazSingle()">
-                         <option value="chichen">SUMERGETE CHICHÉN ITZÁ</option>
-                         <option value="cenotes">SUMERGETE A CENOTES</option>
-                         <option value="coloradas">SUMERGETE A LAS COLORADAS</option>
-                         <option value="uxmal">SUMERGETE A UXMAL</option>
-                         <option value="celestun">SUMERGETE A CELESTÚN</option>
-                         <option value="campeche">SUMERGETE A CAMPECHE</option>
+                         <option value="chichen">Cargando experiencias...</option>
                      </select>
                  </div>
 
-                 <div id="catalogo-tarjetas-tours"></div>
+                 <!-- TARJETAS DINÁMICAS CON SKELETON INICIAL -->
+                 <div id="catalogo-tarjetas-tours">
+                     <div class="skeleton-card-wrapper">
+                         <div class="skeleton-box skeleton-img"></div>
+                         <div class="skeleton-body">
+                             <div class="skeleton-box skeleton-title"></div>
+                             <div class="skeleton-box skeleton-line"></div>
+                             <div class="skeleton-box skeleton-line"></div>
+                             <div class="skeleton-box skeleton-line short"></div>
+                         </div>
+                     </div>
+                 </div>
 
-                 <div id="wrapper-personalizacion-single" style="margin-top: 20px;"></div>
+                 <!-- PERSONALIZACIÓN CON SKELETON INICIAL -->
+                 <div id="wrapper-personalizacion-single" style="margin-top: 20px;">
+                     <div class="skeleton-box-panel">
+                         <div class="skeleton-box skeleton-subtitle"></div>
+                         <div class="skeleton-box skeleton-radio"></div>
+                         <div class="skeleton-box skeleton-radio"></div>
+                     </div>
+                 </div>
              </div>  
 
-             <!-- BLOQUE B: ITINERARIO DEL CIRCUITO POR DÍAS (EN PC CIRCUITO PASA A COLUMNA 2) -->
+             <!-- BLOQUE B: ITINERARIO DEL CIRCUITO POR DÍAS -->
              <div class="grid-col-circuit-itinerario wizard-step active" data-step="1" id="viaha-col-itinerario">
                  <div id="seccion-personalizacion-tour"></div>
              </div>
 
-             <!-- BLOQUE C: COTIZA TU GRUPO (EN PC 1 DÍA VA EN COL 2; EN PC CIRCUITO PASA DEBAJO DE COL 1) -->
+             <!-- BLOQUE C: COTIZA TU GRUPO -->
              <div class="grid-col-1-b wizard-step active" data-step="1" id="viaha-col-configurador">
                  <div id="bloque-datos-grupo-col2">
                      <div class="cotizador-header-wrapper"> 
@@ -147,7 +160,7 @@
                         
                      <div class="form-group"> 
                          <label id="label-fecha-dinamica" class="input-label">Fecha del Recorrido</label> 
-                         <input type="text" id="fecha-reserva" placeholder="Selecciona una fecha o rango..."> 
+                         <input type="text" id="fecha-reserva" placeholder="Cargando calendario..."> 
                      </div> 
 
                      <div class="counter-container"> 
@@ -221,9 +234,14 @@
                      <h3 class="section-title">📋 Resumen de tu Selección</h3> 
                  </div>
 
-                 <!-- CAJA DE DETALLE DE SELECCIÓN -->
+                 <!-- CAJA DE DETALLE DE SELECCIÓN CON SKELETON INICIAL -->
                  <div id="resumen-seleccion-box" class="resumen-seleccion-card" style="margin-top: 0;">
-                     <div id="resumen-seleccion-contenido" class="resumen-body"></div>
+                     <div id="resumen-seleccion-contenido" class="resumen-body">
+                         <div class="skeleton-box skeleton-line"></div>
+                         <div class="skeleton-box skeleton-line"></div>
+                         <div class="skeleton-box skeleton-line short"></div>
+                         <div class="skeleton-box skeleton-block-sm"></div>
+                     </div>
                  </div>
 
                  <div class="sello-sustentable-box">
@@ -238,7 +256,9 @@
                          <span class="label-pax-unit">Inversión por persona:</span>
                          <div class="precios-pax-row">
                              <span id="precio-base-tachado" class="precio-tachado" style="display:none;">$0</span>
-                             <span id="precio-por-persona" class="precio-unitario">$0 MXN</span>
+                             <span id="precio-por-persona" class="precio-unitario">
+                                 <span class="skeleton-box skeleton-price-inline"></span>
+                             </span>
                          </div>
                          <div id="badge-ahorro-grupo" class="badge-ahorro" style="display:none;"></div>
                          <div id="tip-ahorro-grupo" class="tip-ahorro">💡 Agrega más personas para reducir el costo por viajero</div>
@@ -247,7 +267,9 @@
                      <div class="summary-divider"></div>
 
                      <div style="font-size: 14px; opacity: 0.9;">Total Estimado (Servicio Privado):</div> 
-                     <div class="total-price" id="total-display">$0 MXN</div> 
+                     <div class="total-price" id="total-display">
+                         <span class="skeleton-box skeleton-total-inline"></span>
+                     </div> 
                  </div> 
 
                  <a href="javascript:void(0)" id="wa-link" onclick="enviarWhatsApp()" class="btn-whatsapp"> 
@@ -298,6 +320,6 @@
 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script> 
-     <script src="script.js?v=9"></script> 
+     <script src="script.js?v=10"></script> 
 </body> 
 </html>
