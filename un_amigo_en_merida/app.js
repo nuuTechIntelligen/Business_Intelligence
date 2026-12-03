@@ -13,6 +13,7 @@ const state = {
   nationality: 'mexicano',
   clientName: '',
   travelDate: '',
+  swipeInitialized: false,
   data: {
     config: {},
     tours: [],
@@ -34,6 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('resize', adjustDeckHeight);
 
+  initDeckSwipeEvents();
   fetchAppData();
 });
 
@@ -198,7 +200,6 @@ function renderToursDeck() {
     const perPerson = Math.round(calc.total / totalPax);
     const fallbackCover = buildBrandCover(tour);
 
-    // Posición relativa respecto a la carta frontal (0 = frente, 1 = segunda, 2 = tercera, hidden = resto)
     const rel = (idx - state.activeDeckIndex + n) % n;
     let stackPos = 'hidden';
     if (rel === 0) stackPos = '0';
@@ -253,7 +254,6 @@ function renderToursDeck() {
     `<span class="dot ${idx === state.activeDeckIndex ? 'active' : ''}" onclick="jumpToCard(${idx})"></span>`
   ).join('');
 
-  attachSwipeHandlers();
   adjustDeckHeight();
 }
 
@@ -262,7 +262,6 @@ function adjustDeckHeight() {
   if (!deck) return;
   const frontCard = deck.querySelector('.tour-card[data-stack="0"]');
   if (frontCard) {
-    // Deja 28px extra abajo para que se vean las esquinas de las cartas apiladas detrás
     deck.style.height = (frontCard.offsetHeight + 28) + 'px';
   }
 }
@@ -281,6 +280,7 @@ function updateDeckVisualPositions() {
     else if (rel === 1 && n > 1) stackPos = '1';
     else if (rel === 2 && n > 2) stackPos = '2';
 
+    card.classList.remove('dragging');
     card.style.transform = '';
     card.style.opacity = '';
     card.setAttribute('data-stack', stackPos);
@@ -303,7 +303,6 @@ function cycleDeck(delta) {
   const frontCard = deck.querySelector('.tour-card[data-stack="0"]');
 
   if (frontCard) {
-    // Animación de salida hacia un lado antes de mandarla atrás del mazo
     const dir = delta > 0 ? -1 : 1;
     frontCard.style.transform = `translate3d(${dir * 115}%, 16px, 0) rotate(${dir * 12}deg)`;
     frontCard.style.opacity = '0';
@@ -320,84 +319,110 @@ function jumpToCard(targetIdx) {
   updateDeckVisualPositions();
 }
 
-function attachSwipeHandlers() {
+// Delegación global de gestos táctiles y de ratón sobre el mazo
+function initDeckSwipeEvents() {
+  if (state.swipeInitialized) return;
   const deck = document.getElementById('toursDeck');
-  const frontCard = deck.querySelector('.tour-card[data-stack="0"]');
-  if (!frontCard) return;
+  if (!deck) return;
+  state.swipeInitialized = true;
 
+  let activeCard = null;
   let startX = 0;
   let startY = 0;
   let currentX = 0;
-  let isDragging = false;
-  let isHorizontalSwipe = null;
+  let swipeLock = null; // 'horizontal' | 'vertical' | null
+  let isAnimating = false;
 
-  const onStart = (x, y, target) => {
-    // No iniciar drag si tocó un botón o el acordeón
-    if (target.closest('button')) return;
+  const handleStart = (x, y, target) => {
+    if (isAnimating) return;
+    if (target.closest('button') || target.closest('a')) return;
+    const front = deck.querySelector('.tour-card[data-stack="0"]');
+    if (!front || !front.contains(target)) return;
+
+    activeCard = front;
     startX = x;
     startY = y;
     currentX = 0;
-    isDragging = true;
-    isHorizontalSwipe = null;
-    frontCard.classList.add('dragging');
+    swipeLock = null;
+    activeCard.classList.add('dragging');
   };
 
-  const onMove = (x, y, e) => {
-    if (!isDragging) return;
+  const handleMove = (x, y, e) => {
+    if (!activeCard) return;
     const dx = x - startX;
     const dy = y - startY;
 
-    if (isHorizontalSwipe === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-      isHorizontalSwipe = Math.abs(dx) > Math.abs(dy);
+    if (swipeLock === null && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
+      swipeLock = Math.abs(dx) >= Math.abs(dy) ? 'horizontal' : 'vertical';
     }
 
-    if (isHorizontalSwipe) {
+    if (swipeLock === 'horizontal') {
       if (e && e.cancelable) e.preventDefault();
       currentX = dx;
       const rotate = dx * 0.045;
-      frontCard.style.transform = `translate3d(${dx}px, ${Math.abs(dx) * 0.05}px, 0) rotate(${rotate}deg)`;
+      const liftY = Math.abs(dx) * 0.04;
+      activeCard.style.transform = `translate3d(${dx}px, ${liftY}px, 0) rotate(${rotate}deg)`;
     }
   };
 
-  const onEnd = () => {
-    if (!isDragging) return;
-    isDragging = false;
-    frontCard.classList.remove('dragging');
+  const handleEnd = () => {
+    if (!activeCard) return;
+    const card = activeCard;
+    activeCard = null;
+    card.classList.remove('dragging');
 
-    if (isHorizontalSwipe && Math.abs(currentX) > 75) {
-      // Deslizó suficiente: mandar carta al fondo y traer la siguiente
-      const dir = currentX < 0 ? -1 : 1;
-      frontCard.style.transform = `translate3d(${dir * 120}%, 20px, 0) rotate(${dir * 14}deg)`;
-      frontCard.style.opacity = '0';
+    const filtered = state.data.tours.filter(t => t.modalidad === state.modality);
+    const n = filtered.length;
 
-      const filtered = state.data.tours.filter(t => t.modalidad === state.modality);
-      const n = filtered.length;
+    if (swipeLock === 'horizontal' && Math.abs(currentX) > 55 && n > 1) {
+      isAnimating = true;
+      const flyDir = currentX < 0 ? -1 : 1;
+      const stepDelta = currentX < 0 ? 1 : -1;
+
+      card.style.transform = `translate3d(${flyDir * 125}%, 20px, 0) rotate(${flyDir * 14}deg)`;
+      card.style.opacity = '0';
+
       setTimeout(() => {
-        state.activeDeckIndex = (state.activeDeckIndex + 1) % n;
+        state.activeDeckIndex = (state.activeDeckIndex + stepDelta + n) % n;
         updateDeckVisualPositions();
-      }, 190);
+        isAnimating = false;
+      }, 210);
     } else {
-      // Regresar suavemente al centro
-      frontCard.style.transform = '';
+      card.style.transform = '';
+      card.style.opacity = '';
     }
   };
 
-  // Eventos Touch (Celular)
-  frontCard.addEventListener('touchstart', (e) => onStart(e.touches[0].clientX, e.touches[0].clientY, e.target), { passive: true });
-  frontCard.addEventListener('touchmove', (e) => onMove(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
-  frontCard.addEventListener('touchend', onEnd);
+  // Touch events (Celular / Tablet)
+  deck.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      handleStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+    }
+  }, { passive: true });
 
-  // Eventos Mouse (Escritorio)
-  frontCard.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY, e.target));
-  window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY, e));
-  window.addEventListener('mouseup', onEnd);
+  deck.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1) {
+      handleMove(e.touches[0].clientX, e.touches[0].clientY, e);
+    }
+  }, { passive: false });
+
+  deck.addEventListener('touchend', handleEnd);
+  deck.addEventListener('touchcancel', handleEnd);
+
+  // Mouse events (Desktop)
+  deck.addEventListener('mousedown', (e) => {
+    handleStart(e.clientX, e.clientY, e.target);
+  });
+  window.addEventListener('mousemove', (e) => {
+    handleMove(e.clientX, e.clientY, e);
+  });
+  window.addEventListener('mouseup', handleEnd);
 }
 
 function toggleAccordion(tourId, btn) {
   btn.classList.toggle('open');
   const content = document.getElementById('acc-' + tourId);
   content.classList.toggle('open');
-  // Recalcular altura de la baraja cuando se abre/cierra el acordeón
   setTimeout(adjustDeckHeight, 40);
 }
 
