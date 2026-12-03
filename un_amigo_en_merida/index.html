@@ -1,1 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Un amigo en Mérida | Tu guía de viajes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Oswald:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
 
+  <!-- PRELOADER CON GIF -->
+  <div id="preloader">
+    <img id="preloaderGif" src="" alt="Un amigo en Mérida" style="display:none;" />
+    <div id="preloaderFallback" style="text-align:center;">
+      <div class="font-display" style="font-size:1.8rem; color:#DC4514;">UN AMIGO EN MÉRIDA</div>
+      <div style="font-size:0.85rem; font-weight:700; color:#004851; letter-spacing:0.15em;">TU GUÍA DE VIAJES</div>
+    </div>
+    <div class="loader-text">Preparando tus rutas en Yucatán...</div>
+  </div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand-header" id="headerBrand">
+      <div>
+        <div class="font-display brand-fallback-title">UN AMIGO EN MÉRIDA</div>
+        <div class="brand-fallback-sub">TU GUÍA DE VIAJES</div>
+      </div>
+    </div>
+
+    <!-- WIZARD STEPPER -->
+    <div class="wizard-steps">
+      <div class="step-item active" id="stepNav1" onclick="goToStep(1)">
+        <div class="step-circle">1</div>
+        <span class="step-label">Elige Rutas</span>
+      </div>
+      <div class="step-item" id="stepNav2" onclick="goToStep(2)">
+        <div class="step-circle">2</div>
+        <span class="step-label">Tu Grupo</span>
+      </div>
+      <div class="step-item" id="stepNav3" onclick="goToStep(3)">
+        <div class="step-circle">3</div>
+        <span class="step-label">Cotización</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    
+    <!-- ==================== PASO 1: SELECCIÓN DE TOURS ==================== -->
+    <section class="wizard-panel active" id="panelStep1">
+      <div class="intro-banner">
+        <h1>Arma tu experiencia privada</h1>
+        <p>Selecciona uno o varios tours. Entre más amigos viajen, menos paga cada persona.</p>
+      </div>
+
+      <!-- PILL TOGGLE STICKY -->
+      <div class="sticky-selector-wrap" id="stickySelector">
+        <div class="pill-toggle" id="modalityToggle" data-active="1_dia">
+          <div class="pill-indicator"></div>
+          <button type="button" class="pill-btn active" data-mode="1_dia" onclick="setModality('1_dia')">
+            ☀️ Tour de 1 Día
+          </button>
+          <button type="button" class="pill-btn" data-mode="varios_dias" onclick="setModality('varios_dias')">
+            🧭 Varios Días
+          </button>
+        </div>
+      </div>
+
+      <!-- SWITCH CON / SIN ENTRADAS -->
+      <div class="entradas-toggle-bar">
+        <div class="entradas-info">
+          <span>Incluir entradas a sitios y cenotes</span>
+          <small id="entradasSubtext">Cotizando tarifa completa con accesos</small>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="includeTicketsToggle" checked onchange="toggleIncludeTickets()">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- CARRUSEL PEEK CON SKELETON INICIAL -->
+      <div class="carousel-wrapper">
+        <div class="tours-carousel" id="toursCarousel">
+          <div class="skeleton-card">
+            <div class="sk-box" style="height:175px;"></div>
+            <div style="padding:15px;">
+              <div class="sk-box" style="height:22px; width:75%; border-radius:6px; margin-bottom:10px;"></div>
+              <div class="sk-box" style="height:16px; width:90%; border-radius:6px; margin-bottom:14px;"></div>
+              <div class="sk-box" style="height:54px; width:100%; border-radius:12px; margin-bottom:12px;"></div>
+              <div class="sk-box" style="height:42px; width:100%; border-radius:12px;"></div>
+            </div>
+          </div>
+          <div class="skeleton-card">
+            <div class="sk-box" style="height:175px;"></div>
+            <div style="padding:15px;">
+              <div class="sk-box" style="height:22px; width:70%; border-radius:6px; margin-bottom:10px;"></div>
+              <div class="sk-box" style="height:16px; width:85%; border-radius:6px; margin-bottom:14px;"></div>
+              <div class="sk-box" style="height:54px; width:100%; border-radius:12px; margin-bottom:12px;"></div>
+              <div class="sk-box" style="height:42px; width:100%; border-radius:12px;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="carousel-dots" id="carouselDots"></div>
+      </div>
+    </section>
+
+    <!-- ==================== PASO 2: DATOS DEL SOLICITANTE ==================== -->
+    <section class="wizard-panel" id="panelStep2">
+      <div class="intro-banner">
+        <h1>Cuéntanos sobre tu viaje</h1>
+        <p>Ajustamos el transporte privado y calculamos tu descuento por grupo al instante.</p>
+      </div>
+
+      <div class="form-card">
+        <div class="form-group">
+          <label for="clientName">Tu nombre completo *</label>
+          <input type="text" id="clientName" class="form-control" placeholder="Ej. Sofía Hernández" required>
+        </div>
+
+        <div class="form-group">
+          <label for="travelDate">Fecha estimada del tour *</label>
+          <input type="date" id="travelDate" class="form-control" required>
+        </div>
+
+        <div class="form-group">
+          <label>¿Quiénes viajan?</label>
+          <div class="counter-row">
+            <div>
+              <strong>Adultos</strong>
+              <div style="font-size:0.75rem; color:var(--texto-muted);">12 años en adelante</div>
+            </div>
+            <div class="counter-controls">
+              <button type="button" class="btn-counter" onclick="updatePax('adults', -1)">−</button>
+              <span class="counter-val" id="adultsCount">2</span>
+              <button type="button" class="btn-counter" onclick="updatePax('adults', 1)">+</button>
+            </div>
+          </div>
+
+          <div class="counter-row" style="border-bottom:none;">
+            <div>
+              <strong>Niños</strong>
+              <div style="font-size:0.75rem; color:var(--texto-muted);">Menores de 12 años</div>
+            </div>
+            <div class="counter-controls">
+              <button type="button" class="btn-counter" onclick="updatePax('children', -1)">−</button>
+              <span class="counter-val" id="childrenCount">0</span>
+              <button type="button" class="btn-counter" onclick="updatePax('children', 1)">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Nacionalidad (para tarifa de entradas)</label>
+          <div class="nat-grid">
+            <button type="button" class="nat-btn active" id="natMex" onclick="setNationality('mexicano')">🇲🇽 Mexicanos</button>
+            <button type="button" class="nat-btn" id="natExt" onclick="setNationality('extranjero')">🌎 Extranjeros</button>
+          </div>
+        </div>
+
+        <!-- GANCHO DINÁMICO DE AHORRO -->
+        <div class="savings-live-banner" id="liveSavingsBanner">
+          Cargando beneficio por grupo...
+        </div>
+      </div>
+
+      <div style="padding: 0 16px;">
+        <button type="button" class="btn-secondary" onclick="goToStep(1)">← Modificar rutas seleccionadas</button>
+      </div>
+    </section>
+
+    <!-- ==================== PASO 3: RESUMEN Y WHATSAPP ==================== -->
+    <section class="wizard-panel" id="panelStep3">
+      <div class="summary-header-card">
+        <div style="font-size:0.75rem; font-weight:700; letter-spacing:0.1em; opacity:0.85;">COTIZACIÓN PERSONALIZADA</div>
+        <h2 id="sumClientName">Hola, Viajero</h2>
+        <div class="summary-meta" id="sumMetaInfo">Fecha: Por definir • 2 Adultos</div>
+      </div>
+
+      <div class="form-card">
+        <h3 style="font-size:1.05rem; color:var(--azul-petroleo); margin-bottom:8px;">Desglose de tus tours</h3>
+        <div id="summaryItemsList"></div>
+
+        <!-- GANCHO DE DESCUENTO GRUPAL -->
+        <div class="discount-pill" id="summaryDiscountBox">
+          <strong>🎉 ¡Ahorro grupal aplicado!</strong>
+          <span style="font-size:0.8rem;" id="summaryDiscountDetail"></span>
+        </div>
+
+        <!-- TOTALES -->
+        <div class="total-box">
+          <div class="total-line">
+            <span style="font-size:0.85rem; color:var(--texto-muted);">Costo promedio por persona:</span>
+            <strong style="color:var(--verde-selva); font-size:1rem;" id="sumPerPerson">$0 MXN</strong>
+          </div>
+          <div class="total-line" style="margin-bottom:0; padding-top:6px; border-top:1px dashed var(--borde);">
+            <span style="font-weight:700; color:var(--azul-petroleo);">Total estimado del viaje:</span>
+            <span class="total-big" id="sumGrandTotal">$0 MXN</span>
+          </div>
+        </div>
+
+        <button type="button" class="btn-whatsapp" onclick="sendToWhatsApp()">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/></svg>
+          Enviar cotización por WhatsApp
+        </button>
+
+        <button type="button" class="btn-secondary" onclick="goToStep(2)">← Editar pasajeros o fecha</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- STICKY BOTTOM BAR (PASOS 1 Y 2) -->
+  <div class="sticky-bottom-bar" id="stickyBottomBar">
+    <div class="bottom-bar-inner">
+      <div class="bottom-total-info">
+        <small id="bottomBarSub">1 tour • 2 personas</small>
+        <strong id="bottomBarPrice">$0 MXN / pers.</strong>
+      </div>
+      <button type="button" class="btn-next-step" id="bottomBarBtn" onclick="handleBottomBarNext()">
+        Continuar →
+      </button>
+    </div>
+  </div>
+
+  <!-- FOOTER INSTITUCIONAL -->
+  <footer>
+    <img id="footerLogoRound" class="footer-logo-round" src="" alt="Un amigo en Mérida" style="display:none;">
+    <div class="font-display" style="font-size:1.3rem; letter-spacing:0.05em;">UN AMIGO EN MÉRIDA</div>
+    <div style="font-size:0.8rem; opacity:0.9;">Tu guía de viajes • Mérida, Yucatán</div>
+
+    <div class="pillars">
+      <span class="pillar-tag">🤝 Atención personalizada</span>
+      <span class="pillar-tag">🛡️ Confianza en cada viaje</span>
+      <span class="pillar-tag">🌿 Turismo sustentable</span>
+    </div>
+
+    <div class="social-links" id="socialLinksContainer"></div>
+
+    <div class="footer-copy" id="footerContactText">
+      © Un amigo en Mérida • Todos los derechos reservados
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
