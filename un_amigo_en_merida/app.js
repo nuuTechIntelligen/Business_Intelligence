@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('scroll', () => {
     const wrap = document.getElementById('stickySelector');
     if (wrap) {
-      wrap.classList.toggle('scrolled', window.scrollY > 90);
+      wrap.classList.toggle('scrolled', window.scrollY > 75);
     }
   });
 
@@ -167,8 +167,12 @@ function setModality(mode) {
 function toggleIncludeTickets() {
   state.includeTickets = document.getElementById('includeTicketsToggle').checked;
   document.getElementById('entradasSubtext').textContent = state.includeTickets
-    ? 'Cotizando tarifa completa con accesos'
+    ? 'Tarifa completa con accesos incluidos'
     : 'Solo transporte privado y guía (sin entradas)';
+  const natGroup = document.getElementById('nationalityGroup');
+  if (natGroup) {
+    natGroup.style.display = state.includeTickets ? 'block' : 'none';
+  }
   renderToursDeck();
   updateCalculations();
 }
@@ -319,7 +323,6 @@ function jumpToCard(targetIdx) {
   updateDeckVisualPositions();
 }
 
-// Delegación global de gestos táctiles y de ratón sobre el mazo
 function initDeckSwipeEvents() {
   if (state.swipeInitialized) return;
   const deck = document.getElementById('toursDeck');
@@ -330,7 +333,7 @@ function initDeckSwipeEvents() {
   let startX = 0;
   let startY = 0;
   let currentX = 0;
-  let swipeLock = null; // 'horizontal' | 'vertical' | null
+  let swipeLock = null;
   let isAnimating = false;
 
   const handleStart = (x, y, target) => {
@@ -393,7 +396,6 @@ function initDeckSwipeEvents() {
     }
   };
 
-  // Touch events (Celular / Tablet)
   deck.addEventListener('touchstart', (e) => {
     if (e.touches.length === 1) {
       handleStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
@@ -409,7 +411,6 @@ function initDeckSwipeEvents() {
   deck.addEventListener('touchend', handleEnd);
   deck.addEventListener('touchcancel', handleEnd);
 
-  // Mouse events (Desktop)
   deck.addEventListener('mousedown', (e) => {
     handleStart(e.clientX, e.clientY, e.target);
   });
@@ -648,7 +649,8 @@ function sendToWhatsApp() {
     const c = calculateTourCost(t, state.adults, state.children, state.nationality, state.includeTickets);
     grandTotal += c.total;
     return `${i + 1}. *${t.titulo}* (${t.sitios.join(', ')}) — $${Math.round(c.total).toLocaleString('es-MX')} MXN`;
-  }).join('\n');
+  }).join('
+');
 
   const msg = [
     `¡Hola *Un amigo en Mérida*! 👋 Quiero confirmar disponibilidad para esta cotización:`,
@@ -663,7 +665,8 @@ function sendToWhatsApp() {
     ``,
     `💰 *Costo por persona:* $${Math.round(grandTotal / totalPax).toLocaleString('es-MX')} MXN`,
     `✨ *Total estimado:* $${Math.round(grandTotal).toLocaleString('es-MX')} MXN`
-  ].join('\n');
+  ].join('
+');
 
   const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
   window.open(url, '_blank');
