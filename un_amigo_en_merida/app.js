@@ -1,5 +1,5 @@
 // PEGA AQUÍ LA URL DE IMPLEMENTACIÓN WEB DE TU APPS SCRIPT (/exec):
-const APPS_SCRIPT_API_URL = 'https://script.google.com/macros/s/AKfycbzZpoGOFhpsQyv-GpRw6zPYeO7TRfVqkD7gINAimk1fLp_poKpwCAYHSWnYtB-Olh2F/exec';
+const APPS_SCRIPT_API_URL = 'https://script.google.com/macros/s/AKfycbwkpY3-3xIf0jN5TscHxXBltxmIaEERlTQDZxZXtvl7VVQaelTpZhMTD7KJhsE7N9jM/exec';
 
 // ================= ESTADO GLOBAL =================
 const state = {
@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function fetchAppData() {
   try {
-    if (!APPS_SCRIPT_API_URL || APPS_SCRIPT_API_URL === 'https://script.google.com/macros/s/AKfycbzZpoGOFhpsQyv-GpRw6zPYeO7TRfVqkD7gINAimk1fLp_poKpwCAYHSWnYtB-Olh2F/exec') {
+    if (!APPS_SCRIPT_API_URL || APPS_SCRIPT_API_URL === 'https://script.google.com/macros/s/AKfycbwkpY3-3xIf0jN5TscHxXBltxmIaEERlTQDZxZXtvl7VVQaelTpZhMTD7KJhsE7N9jM/exec') {
       throw new Error('Falta configurar la URL del API de Apps Script en app.js');
     }
 
