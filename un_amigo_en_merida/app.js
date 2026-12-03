@@ -7,6 +7,7 @@ const state = {
   modality: '1_dia',
   includeTickets: true,
   selectedTourIds: [],
+  activeDeckIndex: 0,
   adults: 2,
   children: 0,
   nationality: 'mexicano',
@@ -31,6 +32,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  window.addEventListener('resize', adjustDeckHeight);
+
   fetchAppData();
 });
 
@@ -49,10 +52,9 @@ async function fetchAppData() {
 
     state.data = json.data;
     applyBranding(state.data.config || {});
-    renderToursCarousel();
+    renderToursDeck();
     updateCalculations();
 
-    // Garantiza al menos 2.2 segundos para que se luzca el GIF de entrada
     const elapsed = Date.now() - startTime;
     const remaining = Math.max(400, 2200 - elapsed);
     setTimeout(() => {
@@ -61,7 +63,7 @@ async function fetchAppData() {
   } catch (err) {
     console.error('Error cargando datos desde Apps Script:', err);
     document.getElementById('preloader').classList.add('hidden');
-    document.getElementById('toursCarousel').innerHTML =
+    document.getElementById('toursDeck').innerHTML =
       `<div style="padding:20px; text-align:center; width:100%; color:var(--texto-muted);">
         No se pudieron cargar los tours (${err.message}).
       </div>`;
@@ -70,7 +72,6 @@ async function fetchAppData() {
 
 // ================= BRANDING Y FOOTER DINÁMICO =================
 function applyBranding(cfg) {
-  // Si en Google Sheet hay una URL distinta para el GIF, la actualiza; si no, mantiene el GIF local
   if (cfg.URL_GIF_Loader) {
     const gifEl = document.getElementById('preloaderGif');
     gifEl.src = formatDriveClient(cfg.URL_GIF_Loader);
@@ -149,15 +150,16 @@ function escapeXml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// ================= PASO 1: CARRUSEL PEEK + ACORDEÓN =================
+// ================= PASO 1: BARAJA APILADA INTERACTIVA =================
 function setModality(mode) {
   state.modality = mode;
+  state.activeDeckIndex = 0;
   const toggle = document.getElementById('modalityToggle');
   toggle.setAttribute('data-active', mode);
   toggle.querySelectorAll('.pill-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.mode === mode);
   });
-  renderToursCarousel();
+  renderToursDeck();
 }
 
 function toggleIncludeTickets() {
@@ -165,34 +167,49 @@ function toggleIncludeTickets() {
   document.getElementById('entradasSubtext').textContent = state.includeTickets
     ? 'Cotizando tarifa completa con accesos'
     : 'Solo transporte privado y guía (sin entradas)';
-  renderToursCarousel();
+  renderToursDeck();
   updateCalculations();
 }
 
-function renderToursCarousel() {
-  const container = document.getElementById('toursCarousel');
+function renderToursDeck() {
+  const deck = document.getElementById('toursDeck');
   const dotsContainer = document.getElementById('carouselDots');
+  const counterEl = document.getElementById('deckCounter');
   const filtered = state.data.tours.filter(t => t.modalidad === state.modality);
 
   if (filtered.length === 0) {
-    container.innerHTML = `<div style="padding:24px; text-align:center; width:100%; color:var(--texto-muted);">Pronto agregaremos más rutas en esta categoría.</div>`;
+    deck.innerHTML = `<div style="padding:24px; text-align:center; width:100%; color:var(--texto-muted);">Pronto agregaremos más rutas en esta categoría.</div>`;
     dotsContainer.innerHTML = '';
+    counterEl.textContent = '0 / 0';
+    deck.style.height = '120px';
     return;
   }
 
-  const totalPax = Math.max(1, state.adults + state.children);
+  if (state.activeDeckIndex >= filtered.length) {
+    state.activeDeckIndex = 0;
+  }
 
-  container.innerHTML = filtered.map((tour) => {
+  const totalPax = Math.max(1, state.adults + state.children);
+  const n = filtered.length;
+
+  deck.innerHTML = filtered.map((tour, idx) => {
     const isSelected = state.selectedTourIds.includes(tour.id);
     const calc = calculateTourCost(tour, state.adults, state.children, state.nationality, state.includeTickets);
     const perPerson = Math.round(calc.total / totalPax);
     const fallbackCover = buildBrandCover(tour);
 
+    // Posición relativa respecto a la carta frontal (0 = frente, 1 = segunda, 2 = tercera, hidden = resto)
+    const rel = (idx - state.activeDeckIndex + n) % n;
+    let stackPos = 'hidden';
+    if (rel === 0) stackPos = '0';
+    else if (rel === 1 && n > 1) stackPos = '1';
+    else if (rel === 2 && n > 2) stackPos = '2';
+
     const sitesHtml = tour.sitios.map(s => `<span class="site-chip">📍 ${s}</span>`).join('');
     const includesHtml = tour.incluye.map(i => `<li>${i}</li>`).join('');
 
     return `
-      <article class="tour-card ${isSelected ? 'selected' : ''}" id="card-${tour.id}">
+      <article class="tour-card ${isSelected ? 'selected' : ''}" id="card-${tour.id}" data-index="${idx}" data-stack="${stackPos}">
         <div class="card-img-box">
           <img
             src="${tour.imagenUrl || fallbackCover}"
@@ -231,23 +248,157 @@ function renderToursCarousel() {
     `;
   }).join('');
 
+  counterEl.textContent = `${state.activeDeckIndex + 1} / ${n}`;
   dotsContainer.innerHTML = filtered.map((_, idx) =>
-    `<span class="dot ${idx === 0 ? 'active' : ''}"></span>`
+    `<span class="dot ${idx === state.activeDeckIndex ? 'active' : ''}" onclick="jumpToCard(${idx})"></span>`
   ).join('');
 
-  container.onscroll = () => {
-    const cardWidth = container.firstElementChild ? container.firstElementChild.offsetWidth + 14 : 300;
-    const activeIdx = Math.round(container.scrollLeft / cardWidth);
-    dotsContainer.querySelectorAll('.dot').forEach((d, i) => {
-      d.classList.toggle('active', i === activeIdx);
-    });
+  attachSwipeHandlers();
+  adjustDeckHeight();
+}
+
+function adjustDeckHeight() {
+  const deck = document.getElementById('toursDeck');
+  if (!deck) return;
+  const frontCard = deck.querySelector('.tour-card[data-stack="0"]');
+  if (frontCard) {
+    // Deja 28px extra abajo para que se vean las esquinas de las cartas apiladas detrás
+    deck.style.height = (frontCard.offsetHeight + 28) + 'px';
+  }
+}
+
+function updateDeckVisualPositions() {
+  const deck = document.getElementById('toursDeck');
+  const cards = deck.querySelectorAll('.tour-card');
+  const n = cards.length;
+  if (n === 0) return;
+
+  cards.forEach((card) => {
+    const idx = Number(card.dataset.index);
+    const rel = (idx - state.activeDeckIndex + n) % n;
+    let stackPos = 'hidden';
+    if (rel === 0) stackPos = '0';
+    else if (rel === 1 && n > 1) stackPos = '1';
+    else if (rel === 2 && n > 2) stackPos = '2';
+
+    card.style.transform = '';
+    card.style.opacity = '';
+    card.setAttribute('data-stack', stackPos);
+  });
+
+  document.getElementById('deckCounter').textContent = `${state.activeDeckIndex + 1} / ${n}`;
+  document.querySelectorAll('#carouselDots .dot').forEach((d, i) => {
+    d.classList.toggle('active', i === state.activeDeckIndex);
+  });
+
+  adjustDeckHeight();
+}
+
+function cycleDeck(delta) {
+  const filtered = state.data.tours.filter(t => t.modalidad === state.modality);
+  const n = filtered.length;
+  if (n <= 1) return;
+
+  const deck = document.getElementById('toursDeck');
+  const frontCard = deck.querySelector('.tour-card[data-stack="0"]');
+
+  if (frontCard) {
+    // Animación de salida hacia un lado antes de mandarla atrás del mazo
+    const dir = delta > 0 ? -1 : 1;
+    frontCard.style.transform = `translate3d(${dir * 115}%, 16px, 0) rotate(${dir * 12}deg)`;
+    frontCard.style.opacity = '0';
+  }
+
+  setTimeout(() => {
+    state.activeDeckIndex = (state.activeDeckIndex + delta + n) % n;
+    updateDeckVisualPositions();
+  }, 190);
+}
+
+function jumpToCard(targetIdx) {
+  state.activeDeckIndex = targetIdx;
+  updateDeckVisualPositions();
+}
+
+function attachSwipeHandlers() {
+  const deck = document.getElementById('toursDeck');
+  const frontCard = deck.querySelector('.tour-card[data-stack="0"]');
+  if (!frontCard) return;
+
+  let startX = 0;
+  let startY = 0;
+  let currentX = 0;
+  let isDragging = false;
+  let isHorizontalSwipe = null;
+
+  const onStart = (x, y, target) => {
+    // No iniciar drag si tocó un botón o el acordeón
+    if (target.closest('button')) return;
+    startX = x;
+    startY = y;
+    currentX = 0;
+    isDragging = true;
+    isHorizontalSwipe = null;
+    frontCard.classList.add('dragging');
   };
+
+  const onMove = (x, y, e) => {
+    if (!isDragging) return;
+    const dx = x - startX;
+    const dy = y - startY;
+
+    if (isHorizontalSwipe === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+      isHorizontalSwipe = Math.abs(dx) > Math.abs(dy);
+    }
+
+    if (isHorizontalSwipe) {
+      if (e && e.cancelable) e.preventDefault();
+      currentX = dx;
+      const rotate = dx * 0.045;
+      frontCard.style.transform = `translate3d(${dx}px, ${Math.abs(dx) * 0.05}px, 0) rotate(${rotate}deg)`;
+    }
+  };
+
+  const onEnd = () => {
+    if (!isDragging) return;
+    isDragging = false;
+    frontCard.classList.remove('dragging');
+
+    if (isHorizontalSwipe && Math.abs(currentX) > 75) {
+      // Deslizó suficiente: mandar carta al fondo y traer la siguiente
+      const dir = currentX < 0 ? -1 : 1;
+      frontCard.style.transform = `translate3d(${dir * 120}%, 20px, 0) rotate(${dir * 14}deg)`;
+      frontCard.style.opacity = '0';
+
+      const filtered = state.data.tours.filter(t => t.modalidad === state.modality);
+      const n = filtered.length;
+      setTimeout(() => {
+        state.activeDeckIndex = (state.activeDeckIndex + 1) % n;
+        updateDeckVisualPositions();
+      }, 190);
+    } else {
+      // Regresar suavemente al centro
+      frontCard.style.transform = '';
+    }
+  };
+
+  // Eventos Touch (Celular)
+  frontCard.addEventListener('touchstart', (e) => onStart(e.touches[0].clientX, e.touches[0].clientY, e.target), { passive: true });
+  frontCard.addEventListener('touchmove', (e) => onMove(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
+  frontCard.addEventListener('touchend', onEnd);
+
+  // Eventos Mouse (Escritorio)
+  frontCard.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY, e.target));
+  window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY, e));
+  window.addEventListener('mouseup', onEnd);
 }
 
 function toggleAccordion(tourId, btn) {
   btn.classList.toggle('open');
   const content = document.getElementById('acc-' + tourId);
   content.classList.toggle('open');
+  // Recalcular altura de la baraja cuando se abre/cierra el acordeón
+  setTimeout(adjustDeckHeight, 40);
 }
 
 function toggleSelectTour(tourId) {
@@ -257,7 +408,7 @@ function toggleSelectTour(tourId) {
   } else {
     state.selectedTourIds.push(tourId);
   }
-  renderToursCarousel();
+  renderToursDeck();
   updateCalculations();
 }
 
@@ -348,7 +499,7 @@ function updatePax(type, delta) {
     state.children = Math.max(0, Math.min(10, state.children + delta));
     document.getElementById('childrenCount').textContent = state.children;
   }
-  renderToursCarousel();
+  renderToursDeck();
   updateCalculations();
 }
 
@@ -356,7 +507,7 @@ function setNationality(nat) {
   state.nationality = nat;
   document.getElementById('natMex').classList.toggle('active', nat === 'mexicano');
   document.getElementById('natExt').classList.toggle('active', nat === 'extranjero');
-  renderToursCarousel();
+  renderToursDeck();
   updateCalculations();
 }
 
@@ -401,6 +552,10 @@ function goToStep(step) {
     nav.classList.toggle('active', n === step);
     nav.classList.toggle('completed', n < step);
   });
+
+  if (step === 1) {
+    setTimeout(adjustDeckHeight, 50);
+  }
 
   updateCalculations();
   window.scrollTo({ top: 0, behavior: 'smooth' });
