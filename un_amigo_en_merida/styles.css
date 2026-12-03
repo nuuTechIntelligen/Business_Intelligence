@@ -75,7 +75,7 @@ h1, h2, h3, .font-display {
 
 /* ================= HEADER COMPACTO CON LOGO PROTAGONISTA ================= */
 header {
-  background-color: var(--blanco);
+  background-color: var(--menta-claro);
   padding: 10px 16px 12px;
   border-bottom: 1px solid var(--borde);
   text-align: center;
@@ -90,10 +90,12 @@ header {
 }
 
 .brand-header img {
-  height: 86px;
+  height: 92px;
   width: auto;
-  max-width: 92%;
+  max-width: 94%;
   object-fit: contain;
+  mix-blend-mode: multiply;
+  filter: contrast(1.06);
 }
 
 .brand-fallback-title {
@@ -149,7 +151,7 @@ header {
 }
 
 .deck-counter {
-  background: var(--menta-claro);
+  background: rgba(255, 255, 255, 0.8);
   color: var(--azul-petroleo);
   font-size: 0.7rem;
   font-weight: 700;
