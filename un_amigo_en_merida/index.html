@@ -11,7 +11,7 @@
 </head>
 <body>
 
-  <!-- PRELOADER CON GIF LOCAL EN LA MISMA CARPETA -->
+  <!-- PRELOADER CON GIF EN CARPETA IMG -->
   <div id="preloader">
     <img id="preloaderGif" src="img/un-amigo-en-merida.gif" alt="Un amigo en Mérida" onerror="this.style.display='none'; document.getElementById('preloaderFallback').style.display='block';" />
     <div id="preloaderFallback" style="display:none; text-align:center;">
@@ -81,29 +81,36 @@
         </label>
       </div>
 
-      <!-- CARRUSEL PEEK CON SKELETON INICIAL -->
-      <div class="carousel-wrapper">
-        <div class="tours-carousel" id="toursCarousel">
-          <div class="skeleton-card">
+      <!-- BARAJA APILADA INTERACTIVA (CARD DECK) -->
+      <div class="deck-wrapper">
+        <div class="deck-nav-bar">
+          <span class="deck-hint">👈 Desliza las tarjetas para explorar</span>
+          <span class="deck-counter" id="deckCounter">1 / 1</span>
+        </div>
+
+        <div class="tours-deck" id="toursDeck">
+          <!-- Skeleton inicial estilo baraja -->
+          <div class="skeleton-deck-card" style="z-index:2;">
             <div class="sk-box" style="height:175px;"></div>
-            <div style="padding:15px;">
+            <div style="padding:16px;">
               <div class="sk-box" style="height:22px; width:75%; border-radius:6px; margin-bottom:10px;"></div>
               <div class="sk-box" style="height:16px; width:90%; border-radius:6px; margin-bottom:14px;"></div>
               <div class="sk-box" style="height:54px; width:100%; border-radius:12px; margin-bottom:12px;"></div>
               <div class="sk-box" style="height:42px; width:100%; border-radius:12px;"></div>
             </div>
           </div>
-          <div class="skeleton-card">
-            <div class="sk-box" style="height:175px;"></div>
-            <div style="padding:15px;">
-              <div class="sk-box" style="height:22px; width:70%; border-radius:6px; margin-bottom:10px;"></div>
-              <div class="sk-box" style="height:16px; width:85%; border-radius:6px; margin-bottom:14px;"></div>
-              <div class="sk-box" style="height:54px; width:100%; border-radius:12px; margin-bottom:12px;"></div>
-              <div class="sk-box" style="height:42px; width:100%; border-radius:12px;"></div>
-            </div>
-          </div>
+          <div class="skeleton-deck-card" style="z-index:1; transform: translateY(14px) scale(0.95); opacity:0.65;"></div>
         </div>
-        <div class="carousel-dots" id="carouselDots"></div>
+
+        <div class="deck-controls">
+          <button type="button" class="deck-arrow-btn" onclick="cycleDeck(-1)" aria-label="Anterior">
+            ← Anterior
+          </button>
+          <div class="carousel-dots" id="carouselDots"></div>
+          <button type="button" class="deck-arrow-btn" onclick="cycleDeck(1)" aria-label="Siguiente">
+            Siguiente →
+          </button>
+        </div>
       </div>
     </section>
 
