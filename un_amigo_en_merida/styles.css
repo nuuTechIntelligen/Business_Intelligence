@@ -10,7 +10,7 @@
   --texto-oscuro: #162825;
   --texto-muted: #526965;
   --borde: #cde0d6;
-  --sombra-card: 0 10px 25px -5px rgba(2, 70, 56, 0.12), 0 4px 10px -6px rgba(0, 72, 81, 0.08);
+  --sombra-card: 0 14px 30px -6px rgba(2, 70, 56, 0.16), 0 4px 12px -4px rgba(0, 72, 81, 0.10);
   --degradado-marca: linear-gradient(180deg, #024638 0%, #004851 100%);
 }
 
@@ -282,7 +282,7 @@ header {
 
 /* Switch rápido con/sin entradas */
 .entradas-toggle-bar {
-  margin: 6px 16px 12px;
+  margin: 6px 16px 10px;
   background: var(--blanco);
   border: 1px solid var(--borde);
   border-radius: 12px;
@@ -325,42 +325,101 @@ header {
 input:checked + .slider { background-color: var(--verde-selva); }
 input:checked + .slider:before { transform: translateX(22px); }
 
-/* ================= CARRUSEL PEEK DE TARJETAS ================= */
-.carousel-wrapper {
-  position: relative;
+/* ================= BARAJA DE TARJETAS APILADAS (STACKED DECK) ================= */
+.deck-wrapper {
+  padding: 4px 16px 16px;
 }
 
-.tours-carousel {
+.deck-nav-bar {
   display: flex;
-  gap: 14px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
-  padding: 6px 16px 20px;
-  scrollbar-width: none;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 0 4px;
 }
 
-.tours-carousel::-webkit-scrollbar {
-  display: none;
+.deck-hint {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--texto-muted);
+}
+
+.deck-counter {
+  background: var(--menta-claro);
+  color: var(--azul-petroleo);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+}
+
+.tours-deck {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto 28px;
+  /* La altura se ajusta dinámicamente en JS según la tarjeta frontal */
+  min-height: 440px;
+  transition: height 0.3s ease;
+  touch-action: pan-y;
 }
 
 .tour-card {
-  flex: 0 0 84%;
-  max-width: 340px;
-  scroll-snap-align: center;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   background: var(--blanco);
-  border-radius: 18px;
+  border-radius: 20px;
   border: 2px solid var(--borde);
   box-shadow: var(--sombra-card);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: border-color 0.25s ease, transform 0.2s ease;
+  transform-origin: 50% 100%;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, border-color 0.25s ease;
+  will-change: transform, opacity;
+  user-select: none;
+}
+
+.tour-card.dragging {
+  transition: none !important;
+  cursor: grabbing;
 }
 
 .tour-card.selected {
   border-color: var(--terracota);
-  box-shadow: 0 12px 28px -4px rgba(220, 69, 20, 0.22);
+  box-shadow: 0 16px 32px -6px rgba(220, 69, 20, 0.25);
+}
+
+/* Estados de profundidad en la baraja */
+.tour-card[data-stack="0"] {
+  z-index: 30;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tour-card[data-stack="1"] {
+  z-index: 20;
+  transform: translate3d(10px, 14px, 0) scale(0.95);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.tour-card[data-stack="2"] {
+  z-index: 10;
+  transform: translate3d(-10px, 26px, 0) scale(0.90);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.tour-card[data-stack="hidden"] {
+  z-index: 1;
+  transform: translate3d(0, 32px, 0) scale(0.86);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .card-img-box {
@@ -374,11 +433,7 @@ input:checked + .slider:before { transform: translateX(22px); }
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.4s ease;
-}
-
-.tour-card.selected .card-img-box img {
-  transform: scale(1.04);
+  pointer-events: none;
 }
 
 .card-badge-selected {
@@ -405,7 +460,6 @@ input:checked + .slider:before { transform: translateX(22px); }
   padding: 15px;
   display: flex;
   flex-direction: column;
-  flex: 1;
 }
 
 .card-title {
@@ -522,7 +576,6 @@ input:checked + .slider:before { transform: translateX(22px); }
 }
 
 .btn-select-tour {
-  margin-top: auto;
   width: 100%;
   padding: 12px;
   border-radius: 12px;
@@ -540,35 +593,66 @@ input:checked + .slider:before { transform: translateX(22px); }
   color: var(--blanco);
 }
 
+/* Controles inferiores de la baraja */
+.deck-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 390px;
+  margin: 0 auto;
+  gap: 10px;
+}
+
+.deck-arrow-btn {
+  background: var(--blanco);
+  border: 1.5px solid var(--borde);
+  color: var(--azul-petroleo);
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(0, 72, 81, 0.06);
+}
+
+.deck-arrow-btn:active {
+  background: var(--menta-claro);
+  transform: scale(0.96);
+}
+
 .carousel-dots {
   display: flex;
   justify-content: center;
-  gap: 6px;
-  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   background: #c2d8cd;
   transition: all 0.25s ease;
+  cursor: pointer;
 }
 
 .dot.active {
-  width: 22px;
+  width: 18px;
   background: var(--terracota);
 }
 
 /* ================= SKELETON LOADERS ================= */
-.skeleton-card {
-  flex: 0 0 84%;
-  max-width: 340px;
+.skeleton-deck-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 415px;
   background: var(--blanco);
-  border-radius: 18px;
+  border-radius: 20px;
   border: 1px solid var(--borde);
   overflow: hidden;
-  padding-bottom: 16px;
 }
 
 .sk-box {
