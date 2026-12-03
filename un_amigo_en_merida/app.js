@@ -649,8 +649,7 @@ function sendToWhatsApp() {
     const c = calculateTourCost(t, state.adults, state.children, state.nationality, state.includeTickets);
     grandTotal += c.total;
     return `${i + 1}. *${t.titulo}* (${t.sitios.join(', ')}) — $${Math.round(c.total).toLocaleString('es-MX')} MXN`;
-  }).join('
-');
+  }).join('\n');
 
   const msg = [
     `¡Hola *Un amigo en Mérida*! 👋 Quiero confirmar disponibilidad para esta cotización:`,
@@ -665,8 +664,7 @@ function sendToWhatsApp() {
     ``,
     `💰 *Costo por persona:* $${Math.round(grandTotal / totalPax).toLocaleString('es-MX')} MXN`,
     `✨ *Total estimado:* $${Math.round(grandTotal).toLocaleString('es-MX')} MXN`
-  ].join('
-');
+  ].join('\n');
 
   const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
   window.open(url, '_blank');
