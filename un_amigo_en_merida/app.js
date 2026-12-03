@@ -177,15 +177,35 @@ function toggleIncludeTickets() {
   updateCalculations();
 }
 
+function renderSelectedChipsTray() {
+  const tray = document.getElementById('selectedChipsTray');
+  if (!tray) return;
+
+  const selectedTours = state.data.tours.filter(t => state.selectedTourIds.includes(t.id));
+  if (selectedTours.length === 0) {
+    tray.style.display = 'none';
+    tray.innerHTML = '';
+    return;
+  }
+
+  tray.style.display = 'flex';
+  tray.innerHTML = selectedTours.map(t => `
+    <span class="selected-tour-chip">
+      <span>✓ ${t.titulo}</span>
+      <button type="button" onclick="removeTourById('${t.id}')" title="Eliminar tour" aria-label="Eliminar ${t.titulo}">✕</button>
+    </span>
+  `).join('');
+}
+
 function renderToursDeck() {
   const deck = document.getElementById('toursDeck');
-  const dotsContainer = document.getElementById('carouselDots');
   const counterEl = document.getElementById('deckCounter');
   const filtered = state.data.tours.filter(t => t.modalidad === state.modality);
 
+  renderSelectedChipsTray();
+
   if (filtered.length === 0) {
     deck.innerHTML = `<div style="padding:24px; text-align:center; width:100%; color:var(--texto-muted);">Pronto agregaremos más rutas en esta categoría.</div>`;
-    dotsContainer.innerHTML = '';
     counterEl.textContent = '0 / 0';
     deck.style.height = '120px';
     return;
@@ -246,7 +266,7 @@ function renderToursDeck() {
           </div>
 
           <button type="button" class="btn-select-tour" onclick="toggleSelectTour('${tour.id}')">
-            ${isSelected ? '✓ Seleccionado (Quitar)' : '+ Agregar a mi ruta'}
+            ${isSelected ? '🗑️ Quitar de mi ruta' : '+ Agregar a mi ruta'}
           </button>
         </div>
       </article>
@@ -254,10 +274,6 @@ function renderToursDeck() {
   }).join('');
 
   counterEl.textContent = `${state.activeDeckIndex + 1} / ${n}`;
-  dotsContainer.innerHTML = filtered.map((_, idx) =>
-    `<span class="dot ${idx === state.activeDeckIndex ? 'active' : ''}" onclick="jumpToCard(${idx})"></span>`
-  ).join('');
-
   adjustDeckHeight();
 }
 
@@ -266,7 +282,7 @@ function adjustDeckHeight() {
   if (!deck) return;
   const frontCard = deck.querySelector('.tour-card[data-stack="0"]');
   if (frontCard) {
-    deck.style.height = (frontCard.offsetHeight + 28) + 'px';
+    deck.style.height = (frontCard.offsetHeight + 24) + 'px';
   }
 }
 
@@ -291,10 +307,6 @@ function updateDeckVisualPositions() {
   });
 
   document.getElementById('deckCounter').textContent = `${state.activeDeckIndex + 1} / ${n}`;
-  document.querySelectorAll('#carouselDots .dot').forEach((d, i) => {
-    d.classList.toggle('active', i === state.activeDeckIndex);
-  });
-
   adjustDeckHeight();
 }
 
@@ -316,11 +328,6 @@ function cycleDeck(delta) {
     state.activeDeckIndex = (state.activeDeckIndex + delta + n) % n;
     updateDeckVisualPositions();
   }, 190);
-}
-
-function jumpToCard(targetIdx) {
-  state.activeDeckIndex = targetIdx;
-  updateDeckVisualPositions();
 }
 
 function initDeckSwipeEvents() {
@@ -436,6 +443,23 @@ function toggleSelectTour(tourId) {
   }
   renderToursDeck();
   updateCalculations();
+}
+
+function removeTourById(tourId) {
+  const idx = state.selectedTourIds.indexOf(tourId);
+  if (idx > -1) {
+    state.selectedTourIds.splice(idx, 1);
+  }
+  renderToursDeck();
+  updateCalculations();
+
+  if (state.currentStep === 3) {
+    if (state.selectedTourIds.length === 0) {
+      goToStep(1);
+    } else {
+      renderSummaryStep();
+    }
+  }
 }
 
 // ================= MOTOR DE CÁLCULO Y GANCHO DE DESCUENTO =================
@@ -572,11 +596,19 @@ function goToStep(step) {
 
   state.currentStep = step;
 
+  const captions = {
+    1: 'Paso 1 de 3 • Elige tus rutas',
+    2: 'Paso 2 de 3 • Configura tu grupo',
+    3: 'Paso 3 de 3 • Tu cotización lista'
+  };
+  document.getElementById('stepCaptionText').textContent = captions[step];
+  document.getElementById('deckCounter').style.visibility = step === 1 ? 'visible' : 'hidden';
+
   [1, 2, 3].forEach(n => {
     document.getElementById('panelStep' + n).classList.toggle('active', n === step);
-    const nav = document.getElementById('stepNav' + n);
-    nav.classList.toggle('active', n === step);
-    nav.classList.toggle('completed', n < step);
+    const bar = document.getElementById('stepBar' + n);
+    bar.classList.toggle('active', n === step);
+    bar.classList.toggle('completed', n < step);
   });
 
   if (step === 1) {
@@ -613,6 +645,7 @@ function renderSummaryStep() {
             ${tour.sitios.join(' • ')}<br>
             ${state.includeTickets ? '✓ Incluye transporte privado y entradas' : '✓ Solo transporte privado y guía'}
           </div>
+          <button type="button" class="btn-remove-summary" onclick="removeTourById('${tour.id}')">🗑️ Quitar tour</button>
         </div>
         <div style="text-align:right; white-space:nowrap;">
           <strong style="color:var(--texto-oscuro); font-size:0.95rem;">$${Math.round(c.total).toLocaleString('es-MX')}</strong>
