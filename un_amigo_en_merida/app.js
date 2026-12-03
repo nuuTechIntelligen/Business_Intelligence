@@ -1,4 +1,4 @@
-// PEGA AQUÍ LA URL DE IMPLEMENTACIÓN WEB DE TU APPS SCRIPT (/exec):
+// URL DE IMPLEMENTACIÓN WEB DE TU APPS SCRIPT (/exec):
 const APPS_SCRIPT_API_URL = 'https://script.google.com/macros/s/AKfycbzZpoGOFhpsQyv-GpRw6zPYeO7TRfVqkD7gINAimk1fLp_poKpwCAYHSWnYtB-Olh2F/exec';
 
 // ================= ESTADO GLOBAL =================
@@ -35,10 +35,11 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function fetchAppData() {
+  const startTime = Date.now();
   try {
-   if (!APPS_SCRIPT_API_URL || APPS_SCRIPT_API_URL.includes('PEGA_AQUI')) {
-  throw new Error('Falta configurar la URL del API de Apps Script en app.js');
-}
+    if (!APPS_SCRIPT_API_URL || APPS_SCRIPT_API_URL.includes('PEGA_AQUI')) {
+      throw new Error('Falta configurar la URL del API de Apps Script en app.js');
+    }
 
     const response = await fetch(APPS_SCRIPT_API_URL);
     if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
@@ -51,9 +52,12 @@ async function fetchAppData() {
     renderToursCarousel();
     updateCalculations();
 
+    // Garantiza al menos 2.2 segundos para que se luzca el GIF de entrada
+    const elapsed = Date.now() - startTime;
+    const remaining = Math.max(400, 2200 - elapsed);
     setTimeout(() => {
       document.getElementById('preloader').classList.add('hidden');
-    }, 850);
+    }, remaining);
   } catch (err) {
     console.error('Error cargando datos desde Apps Script:', err);
     document.getElementById('preloader').classList.add('hidden');
@@ -66,6 +70,7 @@ async function fetchAppData() {
 
 // ================= BRANDING Y FOOTER DINÁMICO =================
 function applyBranding(cfg) {
+  // Si en Google Sheet hay una URL distinta para el GIF, la actualiza; si no, mantiene el GIF local
   if (cfg.URL_GIF_Loader) {
     const gifEl = document.getElementById('preloaderGif');
     gifEl.src = formatDriveClient(cfg.URL_GIF_Loader);
