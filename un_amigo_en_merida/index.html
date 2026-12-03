@@ -30,28 +30,23 @@
       </div>
     </div>
 
-    <!-- WIZARD STEPPER MINIMALISTA -->
-    <nav class="wizard-steps-minimal" aria-label="Progreso de cotización">
-      <div class="step-pill active" id="stepNav1" onclick="goToStep(1)">
-        <span class="step-num">1</span>
-        <span>Rutas</span>
+    <!-- WIZARD SEGMENTADO ESTILO APP MODERNA -->
+    <nav class="wizard-stories-nav" aria-label="Progreso de cotización">
+      <div class="stories-bars">
+        <button type="button" class="story-segment active" id="stepBar1" onclick="goToStep(1)" aria-label="Paso 1: Rutas"></button>
+        <button type="button" class="story-segment" id="stepBar2" onclick="goToStep(2)" aria-label="Paso 2: Tu Grupo"></button>
+        <button type="button" class="story-segment" id="stepBar3" onclick="goToStep(3)" aria-label="Paso 3: Cotización"></button>
       </div>
-      <div class="step-divider"></div>
-      <div class="step-pill" id="stepNav2" onclick="goToStep(2)">
-        <span class="step-num">2</span>
-        <span>Tu Grupo</span>
-      </div>
-      <div class="step-divider"></div>
-      <div class="step-pill" id="stepNav3" onclick="goToStep(3)">
-        <span class="step-num">3</span>
-        <span>Cotización</span>
+      <div class="stories-caption">
+        <span id="stepCaptionText">Paso 1 de 3 • Elige tus rutas</span>
+        <span class="deck-counter" id="deckCounter">1 / 1</span>
       </div>
     </nav>
   </header>
 
   <main class="container">
     
-    <!-- ==================== PASO 1: SELECCIÓN DE TOURS (100% ENFOCADO EN TARJETAS) ==================== -->
+    <!-- ==================== PASO 1: SELECCIÓN DE TOURS ==================== -->
     <section class="wizard-panel active" id="panelStep1">
       
       <!-- PILL TOGGLE STICKY -->
@@ -65,36 +60,34 @@
             🧭 Varios Días
           </button>
         </div>
+
+        <!-- CHIPS REMOVIBLES DE TOURS AGREGADOS -->
+        <div class="selected-chips-tray" id="selectedChipsTray" style="display:none;"></div>
       </div>
 
-      <!-- BARAJA APILADA INTERACTIVA (CARD DECK) -->
+      <!-- BARAJA APILADA INTERACTIVA CON FLECHAS LATERALES FLOTANTES -->
       <div class="deck-wrapper">
-        <div class="deck-nav-bar">
-          <span class="deck-hint">👈 Desliza para explorar rutas</span>
-          <span class="deck-counter" id="deckCounter">1 / 1</span>
-        </div>
-
-        <div class="tours-deck" id="toursDeck">
-          <!-- Skeleton inicial estilo baraja -->
-          <div class="skeleton-deck-card" style="z-index:2;">
-            <div class="sk-box" style="height:150px;"></div>
-            <div style="padding:14px;">
-              <div class="sk-box" style="height:20px; width:75%; border-radius:6px; margin-bottom:10px;"></div>
-              <div class="sk-box" style="height:16px; width:90%; border-radius:6px; margin-bottom:12px;"></div>
-              <div class="sk-box" style="height:50px; width:100%; border-radius:12px; margin-bottom:10px;"></div>
-              <div class="sk-box" style="height:40px; width:100%; border-radius:12px;"></div>
-            </div>
-          </div>
-          <div class="skeleton-deck-card" style="z-index:1; transform: translateY(14px) scale(0.95); opacity:0.65;"></div>
-        </div>
-
-        <div class="deck-controls">
-          <button type="button" class="deck-arrow-btn" onclick="cycleDeck(-1)" aria-label="Anterior">
-            ← Anterior
+        <div class="deck-stage">
+          <button type="button" class="side-float-arrow left" onclick="cycleDeck(-1)" aria-label="Anterior">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <div class="carousel-dots" id="carouselDots"></div>
-          <button type="button" class="deck-arrow-btn" onclick="cycleDeck(1)" aria-label="Siguiente">
-            Siguiente →
+
+          <div class="tours-deck" id="toursDeck">
+            <!-- Skeleton inicial estilo baraja -->
+            <div class="skeleton-deck-card" style="z-index:2;">
+              <div class="sk-box" style="height:150px;"></div>
+              <div style="padding:14px;">
+                <div class="sk-box" style="height:20px; width:75%; border-radius:6px; margin-bottom:10px;"></div>
+                <div class="sk-box" style="height:16px; width:90%; border-radius:6px; margin-bottom:12px;"></div>
+                <div class="sk-box" style="height:50px; width:100%; border-radius:12px; margin-bottom:10px;"></div>
+                <div class="sk-box" style="height:40px; width:100%; border-radius:12px;"></div>
+              </div>
+            </div>
+            <div class="skeleton-deck-card" style="z-index:1; transform: translateY(14px) scale(0.95); opacity:0.65;"></div>
+          </div>
+
+          <button type="button" class="side-float-arrow right" onclick="cycleDeck(1)" aria-label="Siguiente">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
         </div>
       </div>
@@ -145,7 +138,7 @@
           </div>
         </div>
 
-        <!-- SWITCH CON / SIN ENTRADAS REUBICADO AL PASO 2 -->
+        <!-- SWITCH CON / SIN ENTRADAS -->
         <div class="form-group">
           <div class="entradas-toggle-bar-inner">
             <div class="entradas-info">
