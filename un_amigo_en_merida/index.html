@@ -11,10 +11,10 @@
 </head>
 <body>
 
-  <!-- PRELOADER CON GIF -->
+  <!-- PRELOADER CON GIF LOCAL EN LA MISMA CARPETA -->
   <div id="preloader">
-    <img id="preloaderGif" src="https://github.com/nuuTechIntelligen/Business_Intelligence/blob/main/un_amigo_en_merida/img/un-amigo-en-merida.gif" alt="Un amigo en Mérida" style="display:none;" />
-    <div id="preloaderFallback" style="text-align:center;">
+    <img id="preloaderGif" src="un-amigo-en-merida.gif" alt="Un amigo en Mérida" onerror="this.style.display='none'; document.getElementById('preloaderFallback').style.display='block';" />
+    <div id="preloaderFallback" style="display:none; text-align:center;">
       <div class="font-display" style="font-size:1.8rem; color:#DC4514;">UN AMIGO EN MÉRIDA</div>
       <div style="font-size:0.85rem; font-weight:700; color:#004851; letter-spacing:0.15em;">TU GUÍA DE VIAJES</div>
     </div>
