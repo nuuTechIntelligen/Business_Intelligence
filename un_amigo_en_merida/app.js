@@ -597,9 +597,9 @@ function goToStep(step) {
   state.currentStep = step;
 
   const captions = {
-    1: 'Paso 1 de 3 • Elige tus rutas',
-    2: 'Paso 2 de 3 • Configura tu grupo',
-    3: 'Paso 3 de 3 • Tu cotización lista'
+    1: 'Paso 1 • Elige tus ruta',
+    2: 'Paso 2 • Configura tu grupo',
+    3: 'Paso 3 • Tu cotización lista'
   };
   document.getElementById('stepCaptionText').textContent = captions[step];
   document.getElementById('deckCounter').style.visibility = step === 1 ? 'visible' : 'hidden';
