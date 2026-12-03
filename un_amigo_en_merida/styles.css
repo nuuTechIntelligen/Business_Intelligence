@@ -75,8 +75,8 @@ h1, h2, h3, .font-display {
 
 /* ================= HEADER COMPACTO CON LOGO PROTAGONISTA ================= */
 header {
-  background-color: var(--menta-claro);
-  padding: 8px 16px 10px;
+  background-color: var(--blanco);
+  padding: 10px 16px 12px;
   border-bottom: 1px solid var(--borde);
   text-align: center;
 }
@@ -90,12 +90,10 @@ header {
 }
 
 .brand-header img {
-  height: 82px;
+  height: 86px;
   width: auto;
   max-width: 92%;
   object-fit: contain;
-  /* Funde cualquier fondo claro/blanco del archivo de logo con el verde menta del header */
-  mix-blend-mode: multiply;
 }
 
 .brand-fallback-title {
@@ -151,11 +149,11 @@ header {
 }
 
 .deck-counter {
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--menta-claro);
   color: var(--azul-petroleo);
   font-size: 0.7rem;
   font-weight: 700;
-  padding: 1px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
 }
 
