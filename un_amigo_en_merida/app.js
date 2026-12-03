@@ -36,9 +36,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function fetchAppData() {
   try {
-    if (!APPS_SCRIPT_API_URL || APPS_SCRIPT_API_URL === 'https://script.google.com/macros/s/AKfycbzZpoGOFhpsQyv-GpRw6zPYeO7TRfVqkD7gINAimk1fLp_poKpwCAYHSWnYtB-Olh2F/exec') {
-      throw new Error('Falta configurar la URL del API de Apps Script en app.js');
-    }
+   if (!APPS_SCRIPT_API_URL || APPS_SCRIPT_API_URL.includes('PEGA_AQUI')) {
+  throw new Error('Falta configurar la URL del API de Apps Script en app.js');
+}
 
     const response = await fetch(APPS_SCRIPT_API_URL);
     if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
