@@ -1,0 +1,1061 @@
+(() => {
+  const STORAGE_KEY = "rutas_nocturnas_state_v1";
+  let sortableInstances = [];
+
+  // Paleta fija de colores por rumbo/macro-zona
+  const PALETA_RUMBOS = [
+    { hex: "#3b82f6", bgHeader: "rgba(59, 130, 246, 0.22)", badgeBg: "rgba(59, 130, 246, 0.2)", badgeText: "#60a5fa" },
+    { hex: "#10b981", bgHeader: "rgba(16, 185, 129, 0.22)", badgeBg: "rgba(16, 185, 129, 0.2)", badgeText: "#34d399" },
+    { hex: "#f59e0b", bgHeader: "rgba(245, 158, 11, 0.22)", badgeBg: "rgba(245, 158, 11, 0.2)", badgeText: "#fbbf24" },
+    { hex: "#a855f7", bgHeader: "rgba(168, 85, 247, 0.22)", badgeBg: "rgba(168, 85, 247, 0.2)", badgeText: "#c084fc" },
+    { hex: "#ec4899", bgHeader: "rgba(236, 72, 153, 0.22)", badgeBg: "rgba(236, 72, 153, 0.2)", badgeText: "#f472b6" },
+    { hex: "#06b6d4", bgHeader: "rgba(6, 182, 212, 0.22)", badgeBg: "rgba(6, 182, 212, 0.2)", badgeText: "#22d3ee" }
+  ];
+
+  let state = {
+    fecha: new Date().toISOString().split("T")[0],
+    rutas: [],
+    cancelaciones: [],
+    directorio: [],
+    ocultarAbordados: true,
+    mostrarEtiquetasZona: false,
+    modoDnd: false,
+    kpisVisibles: false,
+    searchQuery: "",
+    movingInfo: null
+  };
+
+  // --- UTILIDADES ---
+  const normalizar = (str) =>
+    String(str || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+
+  const obtenerRumbo = (zona) => {
+    const zNorm = normalizar(zona);
+    if (!zNorm) return "Sin zona";
+    for (const [grupo, aliases] of Object.entries(APP_CONFIG.GRUPOS_ZONAS)) {
+      if (aliases.some((alias) => zNorm.includes(normalizar(alias)))) {
+        return grupo;
+      }
+    }
+    return zona.trim();
+  };
+
+  const obtenerRumboClave = (zona) => normalizar(obtenerRumbo(zona));
+
+  const obtenerRumboPrincipal = (ruta) => {
+    const conteo = {};
+    ruta.pasajeros.forEach((p) => {
+      const r = obtenerRumbo(p.zona);
+      conteo[r] = (conteo[r] || 0) + 1;
+    });
+    let mejor = null;
+    let max = 0;
+    for (const [rumbo, cant] of Object.entries(conteo)) {
+      if (cant > max) {
+        max = cant;
+        mejor = rumbo;
+      }
+    }
+    return mejor;
+  };
+
+  const detectarRumboCompartido = (ruta) => {
+    const conteo = {};
+    ruta.pasajeros.forEach((p) => {
+      const r = obtenerRumbo(p.zona);
+      conteo[r] = (conteo[r] || 0) + 1;
+    });
+    for (const [rumbo, cant] of Object.entries(conteo)) {
+      if (cant >= APP_CONFIG.MIN_PASAJEROS_RUMBO_COMPARTIDO) {
+        return rumbo;
+      }
+    }
+    return null;
+  };
+
+  const obtenerColorRumbo = (rumbo) => {
+    if (!rumbo) return null;
+    const key = normalizar(rumbo);
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) {
+      hash = key.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return PALETA_RUMBOS[Math.abs(hash) % PALETA_RUMBOS.length];
+  };
+
+  const horaActual = () => new Date().toTimeString().slice(0, 5);
+
+  const showToast = (msg, duration = 2600) => {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.add("hidden"), duration);
+  };
+
+  const saveState = () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        fecha: state.fecha,
+        rutas: state.rutas,
+        cancelaciones: state.cancelaciones,
+        directorio: state.directorio
+      })
+    );
+  };
+
+  const loadState = () => {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        state.fecha = parsed.fecha || state.fecha;
+        state.rutas = parsed.rutas || [];
+        state.cancelaciones = parsed.cancelaciones || [];
+        state.directorio = parsed.directorio || [];
+        return;
+      } catch (e) {
+        console.warn("Error leyendo localStorage:", e);
+      }
+    }
+    state.rutas = structuredClone(APP_CONFIG.DATOS_EJEMPLO);
+    poblarDirectorioLocal();
+    saveState();
+  };
+
+  const poblarDirectorioLocal = () => {
+    const vistos = new Set(state.directorio.map((d) => normalizar(d.nombre)));
+    state.rutas.forEach((r) => {
+      r.pasajeros.forEach((p) => {
+        const n = normalizar(p.nombre);
+        if (n && !vistos.has(n)) {
+          vistos.add(n);
+          state.directorio.push({ nombre: p.nombre, depto: p.depto, zona: p.zona });
+        }
+      });
+    });
+  };
+
+  // --- SINCRONIZACIÓN CON GOOGLE SHEETS ---
+  const urlValida = () =>
+    APP_CONFIG.APPS_SCRIPT_URL &&
+    APP_CONFIG.APPS_SCRIPT_URL.startsWith("https://");
+
+  const setSyncBadge = (online) => {
+    const badge = document.getElementById("sync-badge");
+    if (online) {
+      badge.className = "inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400";
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> En línea`;
+    } else {
+      badge.className = "inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400";
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Local`;
+    }
+  };
+
+  const syncDirectorioFromSheets = async () => {
+    if (!urlValida()) {
+      setSyncBadge(false);
+      return;
+    }
+    const skel = document.getElementById("skeleton-loader");
+    skel.classList.remove("hidden");
+    try {
+      const res = await fetch(`${APP_CONFIG.APPS_SCRIPT_URL}?action=getDirectorio`);
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        state.directorio = data;
+        saveState();
+      }
+      setSyncBadge(true);
+    } catch (e) {
+      setSyncBadge(false);
+    } finally {
+      skel.classList.add("hidden");
+    }
+  };
+
+  // --- RESALTADO DE RUTAS COMPATIBLES AL ARRASTRAR ---
+  const limpiarResaltado = () => {
+    document.querySelectorAll(".route-card").forEach((c) => {
+      c.classList.remove("match-rumbo");
+      c.style.outline = "";
+      c.style.outlineOffset = "";
+      c.style.boxShadow = "";
+    });
+  };
+
+  const resaltarCompatibles = (itemEl, origenId) => {
+    limpiarResaltado();
+    const pId = itemEl?.dataset?.pId;
+    const rOrig = state.rutas.find((r) => r.id === origenId);
+    const pasajero = rOrig?.pasajeros.find((p) => p.id === pId);
+    if (!pasajero) return;
+
+    const claveP = obtenerRumboClave(pasajero.zona);
+    document.querySelectorAll(".route-card").forEach((card) => {
+      if (card.dataset.rutaId === origenId) return;
+      const r = state.rutas.find((x) => x.id === card.dataset.rutaId);
+      if (r && r.pasajeros.some((x) => obtenerRumboClave(x.zona) === claveP)) {
+        card.classList.add("match-rumbo");
+        card.style.outline = "3px solid #10b981";
+        card.style.outlineOffset = "2px";
+        card.style.boxShadow = "0 0 0 4px rgba(16, 185, 129, 0.35)";
+      }
+    });
+  };
+
+  // --- SORTABLEJS (PC + MÓVIL) ---
+  const initSortable = () => {
+    sortableInstances.forEach((inst) => inst.destroy());
+    sortableInstances = [];
+
+    if (!state.modoDnd || typeof Sortable === "undefined") return;
+
+    document.querySelectorAll(".passengers-dropzone").forEach((zone) => {
+      const inst = new Sortable(zone, {
+        group: "rutas-pasajeros",
+        forceFallback: true,
+        fallbackOnBody: true,
+        animation: 180,
+        ghostClass: "sortable-ghost",
+        chosenClass: "sortable-chosen",
+        dragClass: "sortable-drag",
+        filter: "button, input, select, textarea, .empty-msg",
+        preventOnFilter: false,
+        delay: 120,
+        delayOnTouchOnly: true,
+        touchStartThreshold: 4,
+        onStart: (evt) => resaltarCompatibles(evt.item, evt.from.dataset.rutaId),
+        onEnd: (evt) => {
+          limpiarResaltado();
+          const pId = evt.item.dataset.pId;
+          const origenId = evt.from.dataset.rutaId;
+          const destinoId = evt.to.dataset.rutaId;
+          if (!pId || !origenId || !destinoId || origenId === destinoId) return;
+          moverPasajero(origenId, pId, destinoId);
+        }
+      });
+      sortableInstances.push(inst);
+    });
+  };
+
+  // --- RENDERIZADO PRINCIPAL ---
+  const renderKPIs = (rutasVisiblesCount) => {
+    let total = 0, abordados = 0, extras = 0;
+    state.rutas.forEach((r) => {
+      r.pasajeros.forEach((p) => {
+        total++;
+        if (p.abordado) abordados++;
+        if (p.esExtra) extras++;
+      });
+    });
+    const pct = total > 0 ? Math.round((abordados / total) * 100) : 0;
+
+    document.getElementById("kpi-total").textContent = total;
+    document.getElementById("kpi-abordados").textContent = abordados;
+    document.getElementById("kpi-pct").textContent = `${pct}%`;
+    document.getElementById("kpi-progress").style.width = `${pct}%`;
+    document.getElementById("kpi-extras").textContent = extras;
+    document.getElementById("kpi-cancelados").textContent = state.cancelaciones.length;
+    document.getElementById("kpi-rutas").textContent = `${rutasVisiblesCount} / ${state.rutas.length}`;
+    document.getElementById("status-summary").textContent =
+      `${abordados} de ${total} abordados · ${state.cancelaciones.length} cancelados`;
+  };
+
+  const render = () => {
+    const grid = document.getElementById("routes-grid");
+    grid.classList.toggle("dnd-active", state.modoDnd);
+    grid.innerHTML = "";
+    const q = normalizar(state.searchQuery);
+    let rutasVisiblesCount = 0;
+
+    state.rutas.forEach((ruta) => {
+      const abordadosRuta = ruta.pasajeros.filter((p) => p.abordado).length;
+      const pendientesRuta = ruta.pasajeros.length - abordadosRuta;
+      const capacidad = APP_CONFIG.CAPACIDAD_UNIDAD;
+      const lugaresLibres = Math.max(0, capacidad - abordadosRuta);
+      const rumboCompartido = detectarRumboCompartido(ruta);
+      const rumboPrincipal = rumboCompartido || obtenerRumboPrincipal(ruta);
+      const colorRumbo = obtenerColorRumbo(rumboPrincipal);
+
+      // Solo se oculta la tarjeta cuando ya llenó la capacidad (4/4) con 0 pendientes.
+      const rutaCompletaLlena = pendientesRuta === 0 && abordadosRuta >= capacidad;
+
+      if (state.ocultarAbordados && rutaCompletaLlena && !q) {
+        return;
+      }
+
+      const coincideRuta =
+        !q ||
+        normalizar(ruta.nombre).includes(q) ||
+        normalizar(ruta.conductor).includes(q) ||
+        ruta.pasajeros.some(
+          (p) =>
+            normalizar(p.nombre).includes(q) ||
+            normalizar(p.zona).includes(q) ||
+            normalizar(p.depto).includes(q)
+        );
+      if (!coincideRuta) return;
+
+      rutasVisiblesCount++;
+
+      const card = document.createElement("article");
+      card.className = "route-card rounded-2xl border border-subtle bg-surface overflow-hidden shadow-sm transition";
+      card.dataset.rutaId = ruta.id;
+
+      // OPCIÓN 2: Borde izquierdo de color por zona (cuando el botón "Zonas" está activo)
+      if (state.mostrarEtiquetasZona && colorRumbo) {
+        card.style.borderLeft = `5px solid ${colorRumbo.hex}`;
+      }
+
+      // OPCIÓN 1: Colorear el encabezado de la ruta cuando el modo "Arrastrar" está activo
+      const headerStyle =
+        state.modoDnd && colorRumbo
+          ? `style="background-color:${colorRumbo.bgHeader}; border-bottom-color:${colorRumbo.hex};"`
+          : "";
+
+      const badgeRumboHtml =
+        state.mostrarEtiquetasZona && rumboPrincipal && colorRumbo
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="background-color:${colorRumbo.badgeBg}; color:${colorRumbo.badgeText}; border:1px solid ${colorRumbo.hex}55;">${rumboPrincipal}</span>`
+          : rumboCompartido
+            ? `<span class="hidden sm:inline text-[10px] px-1.5 py-0.5 rounded bg-slate-500/20 text-muted">${rumboCompartido}</span>`
+            : "";
+
+      const badgeLlegada = rumboCompartido
+        ? ruta.llegadaOrden
+          ? `<button data-action="toggle-llegada" data-ruta-id="${ruta.id}" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-400 transition" title="Tocar para quitar orden de llegada">#${ruta.llegadaOrden} · ${ruta.llegadaHora || ""}</button>`
+          : `<button data-action="toggle-llegada" data-ruta-id="${ruta.id}" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-input border border-subtle hover:border-amber-400 transition">Llegó</button>`
+        : "";
+
+      const contadorColor =
+        abordadosRuta >= capacidad
+          ? "bg-emerald-500/20 text-emerald-300"
+          : abordadosRuta > 0
+            ? "bg-sky-500/20 text-sky-300"
+            : "bg-slate-500/20 text-muted";
+
+      const headerHtml = `
+        <div ${headerStyle} class="px-4 py-2.5 bg-input/60 border-b border-subtle flex flex-wrap items-center justify-between gap-2 transition-colors duration-200">
+          <div class="flex items-center flex-wrap gap-2 min-w-0">
+            <span class="text-xs font-bold px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300">${ruta.nombre}</span>
+            <button data-action="edit-conductor" data-ruta-id="${ruta.id}" class="font-bold text-sm truncate hover:underline text-left" title="Tocar para cambiar conductor">
+              ${ruta.conductor || "Sin conductor"}
+            </button>
+            ${badgeRumboHtml}
+          </div>
+          <div class="flex items-center gap-1.5">
+            ${badgeLlegada}
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg ${contadorColor}" title="Personas abordando en esta unidad">
+              ${abordadosRuta}/${capacidad} abordando
+            </span>
+            ${pendientesRuta > 0 ? `<span class="text-xs text-muted font-medium">· ${pendientesRuta} pend.</span>` : ""}
+            ${pendientesRuta > 0 ? `<button data-action="all-boarded" data-ruta-id="${ruta.id}" title="Marcar todos abordados" class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 transition"><i data-lucide="check-check" class="w-3.5 h-3.5"></i></button>` : ""}
+          </div>
+        </div>
+      `;
+
+      const pasajerosMostrar = state.ocultarAbordados
+        ? ruta.pasajeros.filter((p) => !p.abordado)
+        : ruta.pasajeros;
+
+      const rowsHtml = pasajerosMostrar
+        .map((p) => {
+          const abordadoCls = p.abordado ? "bg-emerald-500/10 opacity-80" : "";
+          const grip = state.modoDnd
+            ? `<i data-lucide="grip-vertical" class="w-4 h-4 text-indigo-400 shrink-0"></i>`
+            : "";
+          return `
+            <div
+              class="passenger-row px-4 py-2.5 border-b last:border-b-0 border-subtle/60 flex items-center justify-between gap-2 ${abordadoCls}"
+              data-ruta-id="${ruta.id}"
+              data-p-id="${p.id}"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                ${grip}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-semibold truncate ${p.abordado ? "line-through text-emerald-300" : ""}">${p.nombre}</span>
+                    ${p.esExtra ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300">Extra</span>` : ""}
+                  </div>
+                  <div class="text-xs text-muted truncate">${p.zona || "Sin zona"} · ${p.depto || "Pendiente"}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button data-action="toggle-board" data-ruta-id="${ruta.id}" data-p-id="${p.id}" title="${p.abordado ? "Desmarcar abordaje" : "Confirmar abordaje"}"
+                  class="p-2 rounded-lg ${p.abordado ? "bg-emerald-600 text-white" : "bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25"} transition">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                </button>
+                <button data-action="open-move" data-ruta-id="${ruta.id}" data-p-id="${p.id}" title="Mover a otra unidad"
+                  class="p-2 rounded-lg bg-input hover:bg-indigo-500/20 text-main transition">
+                  <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+                </button>
+                <button data-action="cancel-p" data-ruta-id="${ruta.id}" data-p-id="${p.id}" title="Cancelar"
+                  class="p-2 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 transition">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      const emptyMsg =
+        pendientesRuta === 0 && abordadosRuta > 0 && lugaresLibres > 0
+          ? `<div class="empty-msg p-3.5 text-xs text-sky-300/90 text-center bg-sky-500/5">Sin pendientes · Queda${lugaresLibres === 1 ? "" : "n"} <strong>${lugaresLibres}</strong> lugar${lugaresLibres === 1 ? "" : "es"} disponible${lugaresLibres === 1 ? "" : "s"}</div>`
+          : `<div class="empty-msg p-4 text-xs text-muted text-center">Arrastra aquí o usa "Mover" para asignar</div>`;
+
+      card.innerHTML =
+        headerHtml +
+        `<div class="passengers-dropzone drop-zone-empty" data-ruta-id="${ruta.id}">${rowsHtml || emptyMsg}</div>`;
+      grid.appendChild(card);
+    });
+
+    const allDone = document.getElementById("all-done-banner");
+    if (state.rutas.length > 0 && rutasVisiblesCount === 0 && !q) {
+      allDone.classList.remove("hidden");
+    } else {
+      allDone.classList.add("hidden");
+    }
+
+    renderCancelaciones();
+    renderKPIs(rutasVisiblesCount);
+    if (window.lucide) lucide.createIcons();
+    initSortable();
+  };
+
+  const renderCancelaciones = () => {
+    const sec = document.getElementById("cancelaciones-section");
+    const list = document.getElementById("cancelaciones-list");
+    document.getElementById("cancel-count-badge").textContent = state.cancelaciones.length;
+
+    if (state.cancelaciones.length === 0) {
+      sec.classList.add("hidden");
+      return;
+    }
+    sec.classList.remove("hidden");
+    list.innerHTML = state.cancelaciones
+      .map(
+        (c) => `
+      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface border border-rose-500/20">
+        <div class="min-w-0">
+          <div class="text-sm font-semibold truncate">${c.nombre}</div>
+          <div class="text-xs text-muted truncate">${c.zona} · ${c.depto} · Era de ${c.rutaOriginal} (${c.conductorOriginal})</div>
+        </div>
+        <button data-action="restore-cancel" data-c-id="${c.id}" class="p-2 rounded-lg bg-input hover:bg-emerald-500/20 text-emerald-400 shrink-0" title="Restaurar a su ruta">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    `
+      )
+      .join("");
+  };
+
+  // --- ACCIONES OPERATIVAS ---
+  const toggleLlegada = (rutaId) => {
+    const ruta = state.rutas.find((r) => r.id === rutaId);
+    if (!ruta) return;
+    const rumbo = detectarRumboCompartido(ruta);
+    if (!rumbo) return;
+
+    const delMismoRumbo = state.rutas.filter((r) => detectarRumboCompartido(r) === rumbo);
+
+    if (ruta.llegadaOrden) {
+      ruta.llegadaOrden = null;
+      ruta.llegadaHora = null;
+      const ordenadas = delMismoRumbo
+        .filter((r) => r.llegadaOrden)
+        .sort((a, b) => a.llegadaOrden - b.llegadaOrden);
+      ordenadas.forEach((r, idx) => (r.llegadaOrden = idx + 1));
+    } else {
+      const maxOrden = Math.max(0, ...delMismoRumbo.map((r) => r.llegadaOrden || 0));
+      ruta.llegadaOrden = maxOrden + 1;
+      ruta.llegadaHora = horaActual();
+      showToast(`${ruta.conductor} marcado #${ruta.llegadaOrden} (${rumbo})`);
+    }
+    saveState();
+    render();
+  };
+
+  const moverPasajero = (origenId, pId, destinoId) => {
+    if (origenId === destinoId) return;
+    const rOrig = state.rutas.find((r) => r.id === origenId);
+    const rDest = state.rutas.find((r) => r.id === destinoId);
+    if (!rOrig || !rDest) return;
+
+    const idx = rOrig.pasajeros.findIndex((p) => p.id === pId);
+    if (idx === -1) return;
+    const [pasajero] = rOrig.pasajeros.splice(idx, 1);
+    rDest.pasajeros.push(pasajero);
+    saveState();
+    render();
+    showToast(`${pasajero.nombre} → ${rDest.conductor} (${rDest.nombre})`);
+  };
+
+  const openMoveModal = (rutaId, pId) => {
+    const rOrig = state.rutas.find((r) => r.id === rutaId);
+    const p = rOrig?.pasajeros.find((x) => x.id === pId);
+    if (!p) return;
+
+    state.movingInfo = { rutaId, passengerId: pId };
+    const rumboP = obtenerRumbo(p.zona);
+    const claveP = obtenerRumboClave(p.zona);
+    document.getElementById("move-subtitle").textContent = `${p.nombre} — ${p.zona} (${rumboP})`;
+
+    const list = document.getElementById("move-routes-list");
+    const candidatas = [...state.rutas]
+      .filter((r) => r.id !== rutaId)
+      .sort((a, b) => {
+        const aMatch = a.pasajeros.some((x) => obtenerRumboClave(x.zona) === claveP) ? 1 : 0;
+        const bMatch = b.pasajeros.some((x) => obtenerRumboClave(x.zona) === claveP) ? 1 : 0;
+        return bMatch - aMatch;
+      });
+
+    list.innerHTML = candidatas
+      .map((r) => {
+        const mismoRumbo = r.pasajeros.some((x) => obtenerRumboClave(x.zona) === claveP);
+        const abordados = r.pasajeros.filter((x) => x.abordado).length;
+        return `
+        <button data-dest-id="${r.id}" class="text-left p-3 rounded-xl border ${mismoRumbo ? "border-emerald-500/50 bg-emerald-500/10" : "border-subtle bg-input/60"} hover:border-indigo-500 transition">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm">${r.nombre} · ${r.conductor}</span>
+            ${mismoRumbo ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Misma zona</span>` : ""}
+          </div>
+          <div class="text-xs text-muted mt-1">${abordados}/${APP_CONFIG.CAPACIDAD_UNIDAD} abordando · ${r.pasajeros.length} total ${r.llegadaOrden ? `· Llegó #${r.llegadaOrden}` : ""}</div>
+        </button>
+      `;
+      })
+      .join("");
+
+    list.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        moverPasajero(rutaId, pId, btn.dataset.destId);
+        closeModal("modal-move");
+      });
+    });
+
+    openModal("modal-move");
+  };
+
+  // --- IMPORTADOR COPY & PASTE (NUMBERS / EXCEL) ---
+  const parsearTextoImportado = (texto) => {
+    const lineas = texto
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const nuevasRutas = [];
+    let rutaActual = null;
+    let contadorRuta = 1;
+    let contadorP = 1;
+
+    lineas.forEach((linea) => {
+      const cols = linea.split(/\t|;/).map((c) => c.trim());
+
+      const matchRuta = cols.find((c) => /^ruta\s*\d+/i.test(c));
+      if (matchRuta && cols.length <= 4) {
+        const conductor = cols.find((c) => c && c !== matchRuta) || `Conductor ${contadorRuta}`;
+        rutaActual = {
+          id: `r_${Date.now()}_${contadorRuta++}`,
+          nombre: matchRuta,
+          conductor,
+          llegadaOrden: null,
+          llegadaHora: null,
+          pasajeros: []
+        };
+        nuevasRutas.push(rutaActual);
+        return;
+      }
+
+      if (cols.length >= 5) {
+        const [nomRuta, conductor, zona, nombre, depto] = cols;
+        if (normalizar(nombre) === "nombre") return;
+        let r = nuevasRutas.find((x) => x.nombre === nomRuta && x.conductor === conductor);
+        if (!r) {
+          r = {
+            id: `r_${Date.now()}_${contadorRuta++}`,
+            nombre: nomRuta,
+            conductor,
+            llegadaOrden: null,
+            llegadaHora: null,
+            pasajeros: []
+          };
+          nuevasRutas.push(r);
+        }
+        r.pasajeros.push({
+          id: `p_${Date.now()}_${contadorP++}`,
+          zona,
+          nombre,
+          depto,
+          abordado: false,
+          esExtra: false
+        });
+        return;
+      }
+
+      if (cols.length >= 3 && rutaActual) {
+        const [zona, nombre, depto] = cols;
+        if (nombre) {
+          rutaActual.pasajeros.push({
+            id: `p_${Date.now()}_${contadorP++}`,
+            zona,
+            nombre,
+            depto,
+            abordado: false,
+            esExtra: false
+          });
+        }
+      }
+    });
+
+    return nuevasRutas;
+  };
+
+  // --- REPORTE FINAL ---
+  const renderReportPreview = () => {
+    const horaCierre = document.getElementById("report-hora-cierre").value || horaActual();
+    const area = document.getElementById("report-capture-area");
+
+    const rutasHtml = state.rutas
+      .map((r) => {
+        const rows = r.pasajeros
+          .map(
+            (p) => `
+          <tr>
+            <td style="border:1px solid #cbd5e1; padding:4px 6px; font-size:11px;">${p.zona || ""}</td>
+            <td style="border:1px solid #cbd5e1; padding:4px 6px; font-size:11px; font-weight:600;">${p.nombre}</td>
+            <td style="border:1px solid #cbd5e1; padding:4px 6px; font-size:11px;">${p.depto || ""}</td>
+          </tr>
+        `
+          )
+          .join("");
+        return `
+          <div style="break-inside:avoid;">
+            <table style="width:100%; border-collapse:collapse; background:#fff;">
+              <thead>
+                <tr style="background:#f1f5f9;">
+                  <th style="border:1px solid #94a3b8; padding:5px 6px; font-size:12px; text-align:left;" colspan="2">${r.conductor}</th>
+                  <th style="border:1px solid #94a3b8; padding:5px 6px; font-size:12px; text-align:right;">${r.nombre}</th>
+                </tr>
+              </thead>
+              <tbody>${rows || `<tr><td colspan="3" style="border:1px solid #cbd5e1; padding:6px; font-size:11px; color:#64748b; text-align:center;">Sin pasajeros</td></tr>`}</tbody>
+            </table>
+          </div>
+        `;
+      })
+      .join("");
+
+    const cancelHtml =
+      state.cancelaciones.length > 0
+        ? `
+      <div style="margin-top:18px; border:1px solid #fca5a5; border-radius:8px; overflow:hidden;">
+        <div style="background:#fee2e2; color:#991b1b; font-weight:700; font-size:12px; padding:6px 10px;">
+          Cancelaciones (${state.cancelaciones.length})
+        </div>
+        <table style="width:100%; border-collapse:collapse;">
+          <tbody>
+            ${state.cancelaciones
+              .map(
+                (c) => `
+              <tr>
+                <td style="border-top:1px solid #fecaca; padding:5px 8px; font-size:11px; font-weight:600;">${c.nombre}</td>
+                <td style="border-top:1px solid #fecaca; padding:5px 8px; font-size:11px;">${c.zona}</td>
+                <td style="border-top:1px solid #fecaca; padding:5px 8px; font-size:11px;">${c.depto}</td>
+                <td style="border-top:1px solid #fecaca; padding:5px 8px; font-size:11px; color:#64748b;">Ruta orig.: ${c.rutaOriginal} (${c.conductorOriginal})</td>
+              </tr>
+            `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `
+        : "";
+
+    area.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:2px solid #0f172a; padding-bottom:8px;">
+        <div>
+          <h2 style="margin:0; font-size:18px; font-weight:800;">${APP_CONFIG.nombreEmpresa}</h2>
+          <div style="font-size:12px; color:#475569;">Fecha: ${state.fecha}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:12px; color:#475569;">Hora de término</div>
+          <div style="font-size:18px; font-weight:800; font-family:monospace;">${horaCierre}</div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        ${rutasHtml}
+      </div>
+      ${cancelHtml}
+    `;
+  };
+
+  const descargarCSV = () => {
+    const horaCierre = document.getElementById("report-hora-cierre").value || horaActual();
+    const filas = [["Fecha", "Hora_Cierre", "Ruta", "Conductor", "Nombre", "Departamento", "Zona", "Estado"]];
+    state.rutas.forEach((r) => {
+      r.pasajeros.forEach((p) => {
+        filas.push([
+          state.fecha, horaCierre, r.nombre, r.conductor, p.nombre, p.depto, p.zona,
+          p.esExtra ? "Extra" : "Abordó"
+        ]);
+      });
+    });
+    state.cancelaciones.forEach((c) => {
+      filas.push([
+        state.fecha, horaCierre, c.rutaOriginal, c.conductorOriginal, c.nombre, c.depto, c.zona, "Cancelado"
+      ]);
+    });
+    const csv = "\uFEFF" + filas.map((f) => f.map((v) => `"${String(v || "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Reporte_Rutas_${state.fecha}.csv`;
+    a.click();
+    showToast("Excel (.csv) descargado");
+  };
+
+  const descargarImagen = async () => {
+    renderReportPreview();
+    const area = document.getElementById("report-capture-area");
+    const canvas = await html2canvas(area, { scale: 2, backgroundColor: "#ffffff" });
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `Reporte_Rutas_${state.fecha}.png`;
+    a.click();
+    showToast("Imagen (.png) descargada");
+  };
+
+  const enviarAGoogleSheets = async () => {
+    const status = document.getElementById("report-sync-status");
+    if (!urlValida()) {
+      status.textContent = "Configura tu URL de Apps Script en config.js";
+      showToast("Falta configurar APPS_SCRIPT_URL en config.js");
+      return;
+    }
+    status.textContent = "Guardando en Google Sheets...";
+    const horaCierre = document.getElementById("report-hora-cierre").value || horaActual();
+    try {
+      await fetch(APP_CONFIG.APPS_SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "guardarReporte",
+          payload: {
+            fecha: state.fecha,
+            horaCierre,
+            rutas: state.rutas,
+            cancelaciones: state.cancelaciones
+          }
+        })
+      });
+      status.textContent = "Enviado a Historico_Reportes";
+      showToast("Reporte enviado a Google Sheets");
+    } catch (e) {
+      status.textContent = "Error al enviar. Intenta descargar CSV/PNG.";
+    }
+  };
+
+  // --- MODALES ---
+  const openModal = (id) => document.getElementById(id).classList.remove("hidden");
+  const closeModal = (id) => document.getElementById(id).classList.add("hidden");
+
+  // --- INICIALIZACIÓN Y EVENTOS ---
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("app-title").textContent = APP_CONFIG.nombreEmpresa;
+    loadState();
+
+    const fechaInput = document.getElementById("turno-fecha");
+    fechaInput.value = state.fecha;
+    fechaInput.addEventListener("change", () => {
+      state.fecha = fechaInput.value;
+      saveState();
+    });
+
+    const updateClock = () => {
+      document.getElementById("live-clock").textContent = new Date().toLocaleTimeString("es-MX");
+    };
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Resaltado directo por puntero (PC y móvil) al tocar un pasajero en modo Arrastrar
+    document.getElementById("routes-grid").addEventListener("pointerdown", (e) => {
+      if (!state.modoDnd) return;
+      if (e.target.closest("button")) return;
+      const row = e.target.closest(".passenger-row");
+      if (!row) return;
+      resaltarCompatibles(row, row.dataset.rutaId);
+    });
+    window.addEventListener("pointerup", limpiarResaltado);
+    window.addEventListener("dragend", limpiarResaltado);
+
+    document.getElementById("routes-grid").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const { action, rutaId, pId } = btn.dataset;
+      const ruta = state.rutas.find((r) => r.id === rutaId);
+      if (!ruta) return;
+
+      if (action === "toggle-board") {
+        const p = ruta.pasajeros.find((x) => x.id === pId);
+        if (p) {
+          p.abordado = !p.abordado;
+          saveState();
+          render();
+        }
+      } else if (action === "all-boarded") {
+        ruta.pasajeros.forEach((p) => (p.abordado = true));
+        saveState();
+        render();
+        showToast(`${ruta.nombre} marcada como abordada`);
+      } else if (action === "open-move") {
+        openMoveModal(rutaId, pId);
+      } else if (action === "cancel-p") {
+        const idx = ruta.pasajeros.findIndex((x) => x.id === pId);
+        if (idx !== -1) {
+          const [p] = ruta.pasajeros.splice(idx, 1);
+          state.cancelaciones.push({
+            ...p,
+            rutaIdOriginal: ruta.id,
+            rutaOriginal: ruta.nombre,
+            conductorOriginal: ruta.conductor
+          });
+          saveState();
+          render();
+          showToast(`${p.nombre} enviado a Cancelaciones`);
+        }
+      } else if (action === "toggle-llegada") {
+        toggleLlegada(rutaId);
+      } else if (action === "edit-conductor") {
+        const nuevo = prompt(`Nuevo conductor para ${ruta.nombre}:`, ruta.conductor);
+        if (nuevo !== null && nuevo.trim()) {
+          ruta.conductor = nuevo.trim();
+          saveState();
+          render();
+        }
+      }
+    });
+
+    document.getElementById("cancelaciones-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action='restore-cancel']");
+      if (!btn) return;
+      const idx = state.cancelaciones.findIndex((c) => c.id === btn.dataset.cId);
+      if (idx === -1) return;
+      const [c] = state.cancelaciones.splice(idx, 1);
+      const rDest = state.rutas.find((r) => r.id === c.rutaIdOriginal) || state.rutas[0];
+      if (rDest) {
+        rDest.pasajeros.push({
+          id: c.id,
+          nombre: c.nombre,
+          depto: c.depto,
+          zona: c.zona,
+          abordado: false,
+          esExtra: c.esExtra
+        });
+        saveState();
+        render();
+        showToast(`${c.nombre} restaurado a ${rDest.nombre}`);
+      }
+    });
+
+    document.getElementById("search-input").addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      render();
+    });
+
+    document.getElementById("btn-toggle-kpis").addEventListener("click", () => {
+      state.kpisVisibles = !state.kpisVisibles;
+      const panel = document.getElementById("kpi-panel");
+      const icon = document.getElementById("icon-kpi-eye");
+      panel.classList.toggle("hidden", !state.kpisVisibles);
+      icon.setAttribute("data-lucide", state.kpisVisibles ? "eye" : "eye-off");
+      if (window.lucide) lucide.createIcons();
+    });
+
+    // Botón para activar/desactivar Opción 2 (etiquetas y borde de color por zona)
+    document.getElementById("btn-toggle-badges").addEventListener("click", () => {
+      state.mostrarEtiquetasZona = !state.mostrarEtiquetasZona;
+      document
+        .getElementById("btn-toggle-badges")
+        .classList.toggle("btn-active-pill", state.mostrarEtiquetasZona);
+      render();
+      showToast(
+        state.mostrarEtiquetasZona
+          ? "Etiquetas y borde de color por zona activados"
+          : "Etiquetas por zona ocultas"
+      );
+    });
+
+    document.getElementById("btn-toggle-abordados").addEventListener("click", () => {
+      state.ocultarAbordados = !state.ocultarAbordados;
+      document.getElementById("label-toggle-abordados").textContent = state.ocultarAbordados
+        ? "Ocultando abordados"
+        : "Mostrando todos";
+      render();
+    });
+
+    document.getElementById("toggle-dnd").addEventListener("change", (e) => {
+      state.modoDnd = e.target.checked;
+      limpiarResaltado();
+      render();
+      showToast(
+        state.modoDnd
+          ? "Modo Arrastrar activado (encabezados y resaltado por zona)"
+          : "Modo Tap-to-Move activado"
+      );
+    });
+
+    document.getElementById("btn-theme").addEventListener("click", () => {
+      const html = document.documentElement;
+      html.classList.toggle("dark");
+      const isDark = html.classList.contains("dark");
+      document.getElementById("icon-theme").setAttribute("data-lucide", isDark ? "sun" : "moon");
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById("btn-jump-cancelaciones").addEventListener("click", () => {
+      document.getElementById("cancelaciones-section").scrollIntoView({ behavior: "smooth" });
+    });
+
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.close));
+    });
+
+    document.getElementById("btn-open-import").addEventListener("click", () => openModal("modal-import"));
+    document.getElementById("btn-confirm-import").addEventListener("click", () => {
+      const txt = document.getElementById("import-textarea").value;
+      const nuevas = parsearTextoImportado(txt);
+      if (nuevas.length === 0) {
+        showToast("No se detectaron rutas válidas en el texto.");
+        return;
+      }
+      state.rutas = nuevas;
+      state.cancelaciones = [];
+      poblarDirectorioLocal();
+      saveState();
+      render();
+      closeModal("modal-import");
+      showToast(`${nuevas.length} rutas importadas correctamente`);
+    });
+
+    const extraNombre = document.getElementById("extra-nombre");
+    const extraSugg = document.getElementById("extra-suggestions");
+    const extraExpress = document.getElementById("extra-alta-express");
+    const extraDetalles = document.getElementById("extra-detalles");
+
+    extraExpress.addEventListener("change", () => {
+      extraDetalles.classList.toggle("hidden", extraExpress.checked);
+    });
+
+    extraNombre.addEventListener("input", () => {
+      const q = normalizar(extraNombre.value);
+      if (!q) {
+        extraSugg.classList.add("hidden");
+        return;
+      }
+      const matches = state.directorio
+        .filter((d) => normalizar(d.nombre).includes(q))
+        .slice(0, 6);
+      if (matches.length === 0) {
+        extraSugg.classList.add("hidden");
+        return;
+      }
+      extraSugg.innerHTML = matches
+        .map(
+          (m) => `
+        <button type="button" class="w-full text-left px-3 py-2 text-xs hover:bg-input border-b last:border-b-0 border-subtle"
+          data-n="${m.nombre}" data-z="${m.zona}" data-d="${m.depto}">
+          <div class="font-semibold">${m.nombre}</div>
+          <div class="text-muted">${m.zona} · ${m.depto}</div>
+        </button>
+      `
+        )
+        .join("");
+      extraSugg.classList.remove("hidden");
+    });
+
+    extraSugg.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      extraNombre.value = btn.dataset.n;
+      document.getElementById("extra-zona").value = btn.dataset.z;
+      document.getElementById("extra-depto").value = btn.dataset.d;
+      extraSugg.classList.add("hidden");
+    });
+
+    document.getElementById("btn-open-extra").addEventListener("click", () => {
+      extraNombre.value = "";
+      document.getElementById("extra-zona").value = "";
+      document.getElementById("extra-depto").value = "";
+      extraSugg.classList.add("hidden");
+      const sel = document.getElementById("extra-ruta");
+      sel.innerHTML = state.rutas
+        .map((r) => {
+          const abordados = r.pasajeros.filter((x) => x.abordado).length;
+          return `<option value="${r.id}">${r.nombre} — ${r.conductor} (${abordados}/${APP_CONFIG.CAPACIDAD_UNIDAD})</option>`;
+        })
+        .join("");
+      openModal("modal-extra");
+    });
+
+    document.getElementById("btn-save-extra").addEventListener("click", () => {
+      const nombre = extraNombre.value.trim();
+      const rutaId = document.getElementById("extra-ruta").value;
+      if (!nombre) {
+        showToast("Escribe el nombre del colaborador");
+        return;
+      }
+      const esExpress = extraExpress.checked;
+      const zona = esExpress ? "Pendiente" : document.getElementById("extra-zona").value.trim() || "Pendiente";
+      const depto = esExpress ? "Pendiente" : document.getElementById("extra-depto").value.trim() || "Pendiente";
+
+      const ruta = state.rutas.find((r) => r.id === rutaId);
+      if (ruta) {
+        ruta.pasajeros.push({
+          id: `ex_${Date.now()}`,
+          nombre,
+          zona,
+          depto,
+          abordado: false,
+          esExtra: true
+        });
+        if (!state.directorio.some((d) => normalizar(d.nombre) === normalizar(nombre))) {
+          state.directorio.push({ nombre, zona, depto });
+        }
+        saveState();
+        render();
+        closeModal("modal-extra");
+        showToast(`${nombre} agregado a ${ruta.nombre}`);
+      }
+    });
+
+    document.getElementById("btn-open-report").addEventListener("click", () => {
+      document.getElementById("report-hora-cierre").value = horaActual();
+      renderReportPreview();
+      openModal("modal-report");
+    });
+    document.getElementById("report-hora-cierre").addEventListener("input", renderReportPreview);
+    document.getElementById("btn-download-csv").addEventListener("click", descargarCSV);
+    document.getElementById("btn-download-png").addEventListener("click", descargarImagen);
+    document.getElementById("btn-send-sheets").addEventListener("click", enviarAGoogleSheets);
+
+    document.getElementById("btn-open-reset").addEventListener("click", () => openModal("modal-reset"));
+    document.getElementById("btn-confirm-reset").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state.rutas = structuredClone(APP_CONFIG.DATOS_EJEMPLO);
+      state.cancelaciones = [];
+      saveState();
+      render();
+      closeModal("modal-reset");
+      showToast("Turno reiniciado");
+    });
+
+    render();
+    syncDirectorioFromSheets();
+  });
+})();
