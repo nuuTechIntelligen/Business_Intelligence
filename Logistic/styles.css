@@ -171,5 +171,26 @@ html.dark {
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.5) !important;
 }
 
+/* Icono del calendario visible en tema claro y oscuro */
+input[type="date"] {
+  color-scheme: light;
+}
+
+html.dark input[type="date"] {
+  color-scheme: dark;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.9;
+  filter: none;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
 /* Utilidad hidden */
 .hidden { display: none !important; }
