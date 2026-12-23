@@ -1,0 +1,175 @@
+/* Variables de Tema (Multi-empresa listo) */
+:root {
+  --bg-app: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-input: #e2e8f0;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --border-subtle: #cbd5e1;
+}
+
+html.dark {
+  --bg-app: #0b1120;
+  --bg-surface: #111827;
+  --bg-input: #1e293b;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border-subtle: #1f2937;
+}
+
+.bg-app { background-color: var(--bg-app); }
+.bg-surface { background-color: var(--bg-surface); }
+.bg-input { background-color: var(--bg-input); }
+.text-main { color: var(--text-main); }
+.text-muted { color: var(--text-muted); }
+.border-subtle { border-color: var(--border-subtle); }
+
+/* Botones reutilizables */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.75rem;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  transition: opacity 0.15s, border-color 0.15s;
+}
+.btn-icon:hover { border-color: #6366f1; }
+
+.btn-secondary {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.btn-secondary:hover { border-color: #6366f1; }
+
+.btn-active-pill {
+  background-color: rgba(99, 102, 241, 0.2) !important;
+  border-color: #6366f1 !important;
+  color: #a5b4fc !important;
+}
+
+.input-field {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  border-radius: 0.75rem;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+}
+.input-field:focus {
+  outline: none;
+  border-color: #6366f1;
+}
+
+/* Tarjetas KPI */
+.kpi-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.875rem;
+  padding: 0.65rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Skeleton Loader Animation */
+.skeleton-card {
+  height: 185px;
+  border-radius: 1rem;
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(90deg, var(--bg-surface) 25%, var(--bg-input) 50%, var(--bg-surface) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Modales */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background-color: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.modal-card {
+  width: 100%;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+.btn-close-modal {
+  padding: 0.35rem;
+  border-radius: 0.5rem;
+  color: var(--text-muted);
+}
+.btn-close-modal:hover {
+  background-color: var(--bg-input);
+  color: var(--text-main);
+}
+
+/* SortableJS — Drag & Drop Universal (PC + Móvil/Tablet) */
+.dnd-active .passenger-row {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.dnd-active .passenger-row:active {
+  cursor: grabbing;
+}
+.sortable-ghost {
+  opacity: 0.35;
+  background-color: rgba(99, 102, 241, 0.2) !important;
+  border: 1px dashed #6366f1 !important;
+}
+.sortable-chosen {
+  background-color: rgba(99, 102, 241, 0.12) !important;
+}
+.sortable-drag {
+  opacity: 0.95;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+  border-radius: 0.75rem;
+}
+.drop-zone-empty {
+  min-height: 52px;
+}
+
+/* Resaltado verde de rutas compatibles al arrastrar */
+.route-card.match-rumbo {
+  border-color: #10b981 !important;
+  background-color: rgba(16, 185, 129, 0.12) !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.5) !important;
+}
+
+/* Utilidad hidden */
+.hidden { display: none !important; }
