@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Control de Rutas Nocturnas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <link rel="stylesheet" href="styles.css?v=8" />
+</head>
+<body class="bg-app text-main min-h-screen transition-colors duration-200 font-sans">
+
+  <!-- HEADER NIVEL 1: Identidad, Buscador y Acciones Principales -->
+  <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-subtle px-4 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Izquierda: Título, Estado, Fecha y Reloj -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="app-title" class="text-[15px] md:text-base font-bold tracking-tight leading-tight truncate">Control de Rutas Nocturnas</h1>
+            <span id="sync-badge" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Local
+            </span>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-muted mt-0.5 tabular-nums">
+            <input id="turno-fecha" type="date" class="bg-transparent border-none p-0 text-xs text-muted focus:outline-none focus:ring-0 cursor-pointer" />
+            <span class="opacity-40">•</span>
+            <span id="live-clock" class="font-semibold text-main">--:--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centro: Buscador -->
+      <div class="flex-1 min-w-[200px] max-w-md relative">
+        <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Buscar colaborador, conductor, ruta o zona..."
+          class="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-input border border-subtle focus:outline-none focus:border-zinc-500 transition"
+        />
+      </div>
+
+      <!-- Derecha: Acciones Principales -->
+      <div class="flex items-center gap-2">
+        <button id="btn-open-extra" class="btn-secondary text-xs md:text-sm font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 min-h-[40px]">
+          <i data-lucide="user-plus" class="w-4 h-4 text-sky-400"></i>
+          <span>Extra</span>
+        </button>
+        <button id="btn-open-report" class="btn-primary text-xs md:text-sm font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 min-h-[40px] transition">
+          <i data-lucide="file-text" class="w-4 h-4"></i>
+          <span>Reporte</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- BARRA DE HERRAMIENTAS ADAPTABLE (Opción 1: Arriba / Opción 3: Dock Inferior) -->
+  <nav id="tools-bar" class="tools-bar-top z-30 transition-all duration-200">
+    <div id="tools-bar-inner" class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div id="status-summary" class="text-xs text-muted font-medium tabular-nums hidden md:block">Cargando rutas...</div>
+
+      <div class="flex items-center flex-wrap gap-1.5 w-full md:w-auto justify-between md:justify-end">
+        <div class="flex items-center flex-wrap gap-1.5">
+          <!-- Ojito KPIs -->
+          <button id="btn-toggle-kpis" title="Mostrar/Ocultar KPIs" class="tool-pill" aria-expanded="false">
+            <i data-lucide="eye-off" id="icon-kpi-eye" class="w-3.5 h-3.5"></i>
+            <span>KPIs</span>
+          </button>
+
+          <!-- Zonas -->
+          <button id="btn-toggle-badges" title="Etiquetas y borde de color por zona" class="tool-pill">
+            <i data-lucide="tags" class="w-3.5 h-3.5"></i>
+            <span>Zonas</span>
+          </button>
+
+          <!-- Ocultar / Mostrar Abordados -->
+          <button id="btn-toggle-abordados" class="tool-pill">
+            <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+            <span id="label-toggle-abordados">Ocultar abordados</span>
+          </button>
+
+          <!-- Switch Drag & Drop -->
+          <label class="tool-pill cursor-pointer select-none" title="Arrastrar y resaltar rutas compatibles">
+            <input type="checkbox" id="toggle-dnd" class="accent-emerald-500 w-3.5 h-3.5" />
+            <span>Arrastrar</span>
+          </label>
+
+          <!-- Control manual de columnas (1 Col / 2 Cols) -->
+          <button id="btn-toggle-cols" title="Cambiar entre 1 y 2 columnas" class="tool-pill">
+            <i data-lucide="columns-2" id="icon-cols" class="w-3.5 h-3.5"></i>
+            <span id="label-cols">2 Cols</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btn-open-import" class="tool-pill">
+            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+            <span>Importar</span>
+          </button>
+
+          <button id="btn-theme" title="Cambiar tema claro/oscuro" class="tool-pill">
+            <i data-lucide="sun" id="icon-theme" class="w-3.5 h-3.5"></i>
+          </button>
+
+          <button id="btn-open-reset" title="Reiniciar turno" class="tool-pill text-rose-400 hover:border-rose-500/40">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          </button>
+
+          <!-- Interruptor Opción 1 (Arriba) ↔ Opción 3 (Dock Abajo) -->
+          <button id="btn-toggle-dock" title="Mover barra de herramientas arriba o abajo" class="tool-pill dock-toggle-btn">
+            <i data-lucide="panel-bottom" id="icon-dock-pos" class="w-3.5 h-3.5"></i>
+            <span id="label-dock-pos">Dock</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- BARRA DE KPIs (OCULTA POR DEFECTO) -->
+  <section id="kpi-panel" class="hidden border-b border-subtle bg-surface/60">
+    <div class="max-w-7xl mx-auto px-4 py-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 tabular-nums">
+      <div class="kpi-card">
+        <span class="text-xs text-muted">Total Activos</span>
+        <span id="kpi-total" class="text-xl font-bold">0</span>
+      </div>
+      <div class="kpi-card">
+        <span class="text-xs text-muted">Abordados</span>
+        <div class="flex items-baseline gap-2">
+          <span id="kpi-abordados" class="text-xl font-bold text-emerald-400">0</span>
+          <span id="kpi-pct" class="text-xs text-muted">0%</span>
+        </div>
+        <div class="w-full h-1.5 bg-input rounded-full mt-1 overflow-hidden">
+          <div id="kpi-progress" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <span class="text-xs text-muted">Extras (No anotados)</span>
+        <span id="kpi-extras" class="text-xl font-bold text-sky-400">0</span>
+      </div>
+      <button id="btn-jump-cancelaciones" class="kpi-card text-left hover:border-rose-500/50 transition">
+        <span class="text-xs text-muted">Cancelados</span>
+        <span id="kpi-cancelados" class="text-xl font-bold text-rose-400">0</span>
+      </button>
+      <div class="kpi-card">
+        <span class="text-xs text-muted">Rutas visibles / Total</span>
+        <span id="kpi-rutas" class="text-xl font-bold">0 / 0</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main id="main-content" class="max-w-7xl mx-auto px-4 py-4 pb-24">
+    <!-- Skeleton Loader -->
+    <div id="skeleton-loader" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 mb-6">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card"></div>
+    </div>
+
+    <!-- Cuadrícula de Rutas -->
+    <div id="routes-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4"></div>
+
+    <!-- Estado vacío cuando todas las unidades se llenaron -->
+    <div id="all-done-banner" class="hidden text-center py-12 px-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 mt-4">
+      <i data-lucide="check-circle-2" class="w-10 h-10 text-emerald-400 mx-auto mb-2"></i>
+      <h2 class="text-lg font-bold text-emerald-300">¡Todas las unidades han sido completadas!</h2>
+      <p class="text-sm text-muted mt-1">Puedes generar el reporte final o activar "Mostrando todos" para revisar cambios de último momento.</p>
+    </div>
+
+    <!-- SECCIÓN DE CANCELACIONES -->
+    <section id="cancelaciones-section" class="mt-8 hidden">
+      <div class="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="user-x" class="w-5 h-5 text-rose-400"></i>
+            <h2 class="text-base font-bold text-rose-300">Cancelaciones</h2>
+            <span id="cancel-count-badge" class="text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold tabular-nums">0</span>
+          </div>
+        </div>
+        <div id="cancelaciones-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: IMPORTAR DESDE NUMBERS / EXCEL -->
+  <div id="modal-import" class="modal-backdrop hidden">
+    <div class="modal-card max-w-2xl">
+      <div class="modal-header">
+        <h3 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="clipboard-paste" class="w-4 h-4 text-zinc-400"></i>
+          Importar Turno (Numbers / Excel)
+        </h3>
+        <button class="btn-close-modal" data-close="modal-import"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-4 space-y-3">
+        <p class="text-xs text-muted">
+          Copia tus celdas de Numbers o Excel y pégalas aquí. Soporta bloques:
+          <code class="px-1.5 py-0.5 rounded bg-input text-main">Conductor | Ruta</code> seguido de filas <code class="px-1.5 py-0.5 rounded bg-input text-main">Zona | Nombre | Depto</code>,
+          o tabla plana de <code class="px-1.5 py-0.5 rounded bg-input text-main">Ruta | Conductor | Zona | Nombre | Depto</code>.
+        </p>
+        <textarea
+          id="import-textarea"
+          rows="9"
+          placeholder="Pega aquí las celdas copiadas de Numbers o Excel..."
+          class="w-full p-3 text-xs font-mono rounded-xl bg-input border border-subtle focus:outline-none focus:border-zinc-500"
+        ></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary px-4 py-2 rounded-xl text-xs" data-close="modal-import">Cancelar</button>
+        <button id="btn-confirm-import" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold">Cargar Rutas</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: + EXTRA / NO ANOTADO -->
+  <div id="modal-extra" class="modal-backdrop hidden">
+    <div class="modal-card max-w-md">
+      <div class="modal-header">
+        <h3 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-4 h-4 text-sky-400"></i>
+          Agregar No Anotado (Extra)
+        </h3>
+        <button class="btn-close-modal" data-close="modal-extra"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="relative">
+          <label class="block text-xs text-muted mb-1">Nombre del colaborador *</label>
+          <input id="extra-nombre" type="text" autocomplete="off" placeholder="Escribe para buscar en directorio..." class="input-field" />
+          <div id="extra-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-surface border border-subtle rounded-xl shadow-lg max-h-44 overflow-y-auto z-50"></div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
+          <input type="checkbox" id="extra-alta-express" class="accent-sky-500" />
+          <span><strong>Alta Express</strong> (solo nombre y ruta para no retrasar la unidad)</span>
+        </label>
+
+        <div id="extra-detalles" class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-muted mb-1">Zona / Colonia</label>
+            <input id="extra-zona" type="text" placeholder="Ej. Villas del Rey" class="input-field" />
+          </div>
+          <div>
+            <label class="block text-xs text-muted mb-1">Departamento</label>
+            <input id="extra-depto" type="text" placeholder="Ej. Cajas" class="input-field" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-muted mb-1">Asignar a ruta *</label>
+          <select id="extra-ruta" class="input-field"></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary px-4 py-2 rounded-xl text-xs" data-close="modal-extra">Cancelar</button>
+        <button id="btn-save-extra" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold">Agregar a Ruta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MOVER COLABORADOR (TAP-TO-MOVE) -->
+  <div id="modal-move" class="modal-backdrop hidden">
+    <div class="modal-card max-w-lg">
+      <div class="modal-header">
+        <div>
+          <h3 class="text-base font-bold">Mover Colaborador</h3>
+          <p id="move-subtitle" class="text-xs text-muted mt-0.5"></p>
+        </div>
+        <button class="btn-close-modal" data-close="modal-move"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="move-routes-list" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: GENERAR Y ENVIAR REPORTE -->
+  <div id="modal-report" class="modal-backdrop hidden">
+    <div class="modal-card max-w-5xl">
+      <div class="modal-header">
+        <div class="flex flex-wrap items-center gap-3">
+          <h3 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="file-text" class="w-4 h-4 text-zinc-400"></i>
+            Reporte Final
+          </h3>
+          <div class="flex items-center gap-1.5 text-xs">
+            <span class="text-muted">Hora de cierre:</span>
+            <input id="report-hora-cierre" type="time" class="px-2 py-1 rounded-lg bg-input border border-subtle text-main font-mono" />
+          </div>
+        </div>
+        <button class="btn-close-modal" data-close="modal-report"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="p-4 max-h-[65vh] overflow-y-auto bg-neutral-200">
+        <div id="report-capture-area" class="bg-white text-slate-900 p-6 rounded-xl shadow-sm mx-auto" style="max-width: 960px;"></div>
+      </div>
+
+      <div class="modal-footer flex-wrap justify-between gap-2">
+        <span id="report-sync-status" class="text-xs text-muted"></span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-download-csv" class="btn-secondary px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="sheet" class="w-4 h-4 text-emerald-400"></i> Descargar Excel
+          </button>
+          <button id="btn-download-png" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="image" class="w-4 h-4"></i> Descargar Imagen
+          </button>
+          <button id="btn-send-sheets" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i> Guardar en Sheets
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REINICIAR TURNO -->
+  <div id="modal-reset" class="modal-backdrop hidden">
+    <div class="modal-card max-w-sm">
+      <div class="modal-header">
+        <h3 class="text-base font-bold text-rose-400">¿Reiniciar Turno?</h3>
+        <button class="btn-close-modal" data-close="modal-reset"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-4 text-sm text-muted">
+        Se borrarán los cambios actuales (abordajes, cancelaciones y extras) de la memoria local de este dispositivo.
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary px-4 py-2 rounded-xl text-xs" data-close="modal-reset">Cancelar</button>
+        <button id="btn-confirm-reset" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-semibold">Sí, reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-20 md:bottom-6 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-medium shadow-xl border border-zinc-700"></div>
+
+  <script src="config.js?v=8"></script>
+  <script src="app.js?v=8"></script>
+</body>
+</html>
