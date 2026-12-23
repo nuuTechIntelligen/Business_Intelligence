@@ -283,7 +283,6 @@
       const rumboPrincipal = rumboCompartido || obtenerRumboPrincipal(ruta);
       const colorRumbo = obtenerColorRumbo(rumboPrincipal);
 
-      // Solo se oculta la tarjeta cuando ya llenó la capacidad (4/4) con 0 pendientes.
       const rutaCompletaLlena = pendientesRuta === 0 && abordadosRuta >= capacidad;
 
       if (state.ocultarAbordados && rutaCompletaLlena && !q) {
@@ -308,12 +307,10 @@
       card.className = "route-card rounded-2xl border border-subtle bg-surface overflow-hidden shadow-sm transition";
       card.dataset.rutaId = ruta.id;
 
-      // OPCIÓN 2: Borde izquierdo de color por zona (cuando el botón "Zonas" está activo)
       if (state.mostrarEtiquetasZona && colorRumbo) {
         card.style.borderLeft = `5px solid ${colorRumbo.hex}`;
       }
 
-      // OPCIÓN 1: Colorear el encabezado de la ruta cuando el modo "Arrastrar" está activo
       const headerStyle =
         state.modoDnd && colorRumbo
           ? `style="background-color:${colorRumbo.bgHeader}; border-bottom-color:${colorRumbo.hex};"`
@@ -615,44 +612,67 @@
     return nuevasRutas;
   };
 
-  // --- REPORTE FINAL ---
+  // --- REPORTE FINAL (COLORES + CANCELACIONES SIN RUTA ORIGINAL) ---
+  const construirBloqueRutaHTML = (r) => {
+    if (!r) return `<div></div>`;
+    const rows = r.pasajeros
+      .map((p) => {
+        let bg = "#ffffff";
+        let colorTexto = "#0f172a";
+        let etiqueta = "";
+
+        if (p.esExtra) {
+          bg = "#fef08a";
+          colorTexto = "#713f12";
+          etiqueta = " (Extra)";
+        } else if (!p.abordado) {
+          bg = "#fecaca";
+          colorTexto = "#7f1d1d";
+        }
+
+        return `
+          <tr style="background:${bg}; color:${colorTexto};">
+            <td style="border:1px solid #0f172a; padding:5px 8px; font-size:11px; text-align:center;">${p.zona || ""}</td>
+            <td style="border:1px solid #0f172a; padding:5px 8px; font-size:11px; font-weight:600; text-align:center;">${p.nombre}${etiqueta}</td>
+            <td style="border:1px solid #0f172a; padding:5px 8px; font-size:11px; text-align:center;">${p.depto || ""}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const emptyRow = !rows
+      ? `<tr><td colspan="3" style="border:1px solid #0f172a; padding:6px; font-size:11px; color:#64748b; text-align:center;">Sin pasajeros</td></tr>`
+      : "";
+
+    return `
+      <table style="width:100%; border-collapse:collapse; background:#ffffff; font-family:Arial, sans-serif;">
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="border:1px solid #0f172a; padding:6px 8px; font-size:12px; font-weight:700; text-align:center; width:34%;">${r.conductor || ""}</th>
+            <th style="border:1px solid #0f172a; padding:6px 8px; font-size:12px; width:36%;"></th>
+            <th style="border:1px solid #0f172a; padding:6px 8px; font-size:12px; font-weight:700; text-align:center; width:30%;">${r.nombre || ""}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows}
+          ${emptyRow}
+        </tbody>
+      </table>
+    `;
+  };
+
   const renderReportPreview = () => {
     const horaCierre = document.getElementById("report-hora-cierre").value || horaActual();
     const area = document.getElementById("report-capture-area");
 
     const rutasHtml = state.rutas
-      .map((r) => {
-        const rows = r.pasajeros
-          .map(
-            (p) => `
-          <tr>
-            <td style="border:1px solid #cbd5e1; padding:4px 6px; font-size:11px;">${p.zona || ""}</td>
-            <td style="border:1px solid #cbd5e1; padding:4px 6px; font-size:11px; font-weight:600;">${p.nombre}</td>
-            <td style="border:1px solid #cbd5e1; padding:4px 6px; font-size:11px;">${p.depto || ""}</td>
-          </tr>
-        `
-          )
-          .join("");
-        return `
-          <div style="break-inside:avoid;">
-            <table style="width:100%; border-collapse:collapse; background:#fff;">
-              <thead>
-                <tr style="background:#f1f5f9;">
-                  <th style="border:1px solid #94a3b8; padding:5px 6px; font-size:12px; text-align:left;" colspan="2">${r.conductor}</th>
-                  <th style="border:1px solid #94a3b8; padding:5px 6px; font-size:12px; text-align:right;">${r.nombre}</th>
-                </tr>
-              </thead>
-              <tbody>${rows || `<tr><td colspan="3" style="border:1px solid #cbd5e1; padding:6px; font-size:11px; color:#64748b; text-align:center;">Sin pasajeros</td></tr>`}</tbody>
-            </table>
-          </div>
-        `;
-      })
+      .map((r) => `<div style="break-inside:avoid;">${construirBloqueRutaHTML(r)}</div>`)
       .join("");
 
     const cancelHtml =
       state.cancelaciones.length > 0
         ? `
-      <div style="margin-top:18px; border:1px solid #fca5a5; border-radius:8px; overflow:hidden;">
+      <div style="margin-top:18px; border:1px solid #dc2626; border-radius:6px; overflow:hidden; font-family:Arial, sans-serif;">
         <div style="background:#fee2e2; color:#991b1b; font-weight:700; font-size:12px; padding:6px 10px;">
           Cancelaciones (${state.cancelaciones.length})
         </div>
@@ -661,11 +681,10 @@
             ${state.cancelaciones
               .map(
                 (c) => `
-              <tr>
-                <td style="border-top:1px solid #fecaca; padding:5px 8px; font-size:11px; font-weight:600;">${c.nombre}</td>
-                <td style="border-top:1px solid #fecaca; padding:5px 8px; font-size:11px;">${c.zona}</td>
-                <td style="border-top:1px solid #fecaca; padding:5px 8px; font-size:11px;">${c.depto}</td>
-                <td style="border-top:1px solid #fecaca; padding:5px 8px; font-size:11px; color:#64748b;">Ruta orig.: ${c.rutaOriginal} (${c.conductorOriginal})</td>
+              <tr style="background:#fef2f2; color:#7f1d1d;">
+                <td style="border-top:1px solid #fecaca; padding:5px 10px; font-size:11px; width:34%; text-align:center;">${c.zona || ""}</td>
+                <td style="border-top:1px solid #fecaca; padding:5px 10px; font-size:11px; font-weight:600; width:36%; text-align:center;">${c.nombre}</td>
+                <td style="border-top:1px solid #fecaca; padding:5px 10px; font-size:11px; width:30%; text-align:center;">${c.depto || ""}</td>
               </tr>
             `
               )
@@ -677,46 +696,162 @@
         : "";
 
     area.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:2px solid #0f172a; padding-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:2px solid #0f172a; padding-bottom:8px; font-family:Arial, sans-serif;">
         <div>
-          <h2 style="margin:0; font-size:18px; font-weight:800;">${APP_CONFIG.nombreEmpresa}</h2>
+          <h2 style="margin:0; font-size:18px; font-weight:800; color:#0f172a;">${APP_CONFIG.nombreEmpresa}</h2>
           <div style="font-size:12px; color:#475569;">Fecha: ${state.fecha}</div>
         </div>
-        <div style="text-align:right;">
-          <div style="font-size:12px; color:#475569;">Hora de término</div>
-          <div style="font-size:18px; font-weight:800; font-family:monospace;">${horaCierre}</div>
+        <div style="display:flex; align-items:center; gap:14px;">
+          <div style="display:flex; gap:8px; font-size:10px; font-weight:700;">
+            <span style="background:#fef08a; color:#713f12; border:1px solid #ca8a04; padding:2px 6px; border-radius:4px;">Extra (No anotado)</span>
+            <span style="background:#fecaca; color:#7f1d1d; border:1px solid #dc2626; padding:2px 6px; border-radius:4px;">No abordó</span>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px; color:#475569;">Hora de término</div>
+            <div style="font-size:17px; font-weight:800; font-family:monospace; color:#0f172a;">${horaCierre}</div>
+          </div>
         </div>
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
         ${rutasHtml}
       </div>
       ${cancelHtml}
     `;
   };
 
+  // --- EXPORTAR EXCEL (.xls) CON DISEÑO, ANCHOS DE COLUMNA Y COLORES ---
   const descargarCSV = () => {
     const horaCierre = document.getElementById("report-hora-cierre").value || horaActual();
-    const filas = [["Fecha", "Hora_Cierre", "Ruta", "Conductor", "Nombre", "Departamento", "Zona", "Estado"]];
+
+    let totalAbordados = 0;
+    let totalExtras = 0;
     state.rutas.forEach((r) => {
       r.pasajeros.forEach((p) => {
-        filas.push([
-          state.fecha, horaCierre, r.nombre, r.conductor, p.nombre, p.depto, p.zona,
-          p.esExtra ? "Extra" : "Abordó"
-        ]);
+        if (p.esExtra) totalExtras++;
+        if (p.abordado || p.esExtra) totalAbordados++;
       });
     });
-    state.cancelaciones.forEach((c) => {
-      filas.push([
-        state.fecha, horaCierre, c.rutaOriginal, c.conductorOriginal, c.nombre, c.depto, c.zona, "Cancelado"
-      ]);
-    });
-    const csv = "\uFEFF" + filas.map((f) => f.map((v) => `"${String(v || "").replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+
+    let filasPares = "";
+    for (let i = 0; i < state.rutas.length; i += 2) {
+      const rIzq = state.rutas[i];
+      const rDer = state.rutas[i + 1];
+
+      const mapear = (r) =>
+        r
+          ? r.pasajeros.map((p) => ({
+              zona: p.zona || "",
+              nombre: p.esExtra ? `${p.nombre} (Extra)` : p.nombre,
+              depto: p.depto || "",
+              bg: p.esExtra ? "#fef08a" : !p.abordado ? "#fecaca" : "#ffffff",
+              color: p.esExtra ? "#713f12" : !p.abordado ? "#7f1d1d" : "#000000"
+            }))
+          : [];
+
+      const filasIzq = mapear(rIzq);
+      const filasDer = mapear(rDer);
+
+      filasPares += `<tr>`;
+      filasPares += rIzq
+        ? `<th style="border:1px solid #000; background:#e2e8f0; font-weight:bold; text-align:center; padding:6px;">${rIzq.conductor || ""}</th>
+           <th style="border:1px solid #000; background:#e2e8f0; padding:6px;"></th>
+           <th style="border:1px solid #000; background:#e2e8f0; font-weight:bold; text-align:center; padding:6px;">${rIzq.nombre || ""}</th>`
+        : `<td colspan="3"></td>`;
+      filasPares += `<td></td>`;
+      filasPares += rDer
+        ? `<th style="border:1px solid #000; background:#e2e8f0; font-weight:bold; text-align:center; padding:6px;">${rDer.conductor || ""}</th>
+           <th style="border:1px solid #000; background:#e2e8f0; padding:6px;"></th>
+           <th style="border:1px solid #000; background:#e2e8f0; font-weight:bold; text-align:center; padding:6px;">${rDer.nombre || ""}</th>`
+        : `<td colspan="3"></td>`;
+      filasPares += `</tr>`;
+
+      const maxFilas = Math.max(filasIzq.length, filasDer.length);
+      for (let f = 0; f < maxFilas; f++) {
+        const izq = filasIzq[f];
+        const der = filasDer[f];
+        filasPares += `<tr>`;
+        filasPares += izq
+          ? `<td style="border:1px solid #000; background:${izq.bg}; color:${izq.color}; text-align:center; padding:5px;">${izq.zona}</td>
+             <td style="border:1px solid #000; background:${izq.bg}; color:${izq.color}; text-align:center; font-weight:bold; padding:5px;">${izq.nombre}</td>
+             <td style="border:1px solid #000; background:${izq.bg}; color:${izq.color}; text-align:center; padding:5px;">${izq.depto}</td>`
+          : `<td></td><td></td><td></td>`;
+        filasPares += `<td></td>`;
+        filasPares += der
+          ? `<td style="border:1px solid #000; background:${der.bg}; color:${der.color}; text-align:center; padding:5px;">${der.zona}</td>
+             <td style="border:1px solid #000; background:${der.bg}; color:${der.color}; text-align:center; font-weight:bold; padding:5px;">${der.nombre}</td>
+             <td style="border:1px solid #000; background:${der.bg}; color:${der.color}; text-align:center; padding:5px;">${der.depto}</td>`
+          : `<td></td><td></td><td></td>`;
+        filasPares += `</tr>`;
+      }
+
+      filasPares += `<tr><td colspan="7" style="height:14px;"></td></tr>`;
+    }
+
+    const cancelExcelHtml =
+      state.cancelaciones.length > 0
+        ? `
+      <tr>
+        <th colspan="3" style="border:1px solid #dc2626; background:#fee2e2; color:#991b1b; text-align:left; padding:6px;">
+          Cancelaciones (${state.cancelaciones.length})
+        </th>
+        <td colspan="4"></td>
+      </tr>
+      ${state.cancelaciones
+        .map(
+          (c) => `
+        <tr>
+          <td style="border:1px solid #fca5a5; background:#fef2f2; color:#7f1d1d; text-align:center; padding:5px;">${c.zona || ""}</td>
+          <td style="border:1px solid #fca5a5; background:#fef2f2; color:#7f1d1d; text-align:center; font-weight:bold; padding:5px;">${c.nombre}</td>
+          <td style="border:1px solid #fca5a5; background:#fef2f2; color:#7f1d1d; text-align:center; padding:5px;">${c.depto || ""}</td>
+          <td colspan="4"></td>
+        </tr>
+      `
+        )
+        .join("")}
+    `
+        : "";
+
+    const htmlExcel = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="UTF-8"></head>
+      <body>
+        <table style="border-collapse:collapse; font-family:Arial, sans-serif; font-size:11px;">
+          <colgroup>
+            <col style="width:170px;" />
+            <col style="width:210px;" />
+            <col style="width:150px;" />
+            <col style="width:32px;" />
+            <col style="width:170px;" />
+            <col style="width:210px;" />
+            <col style="width:150px;" />
+          </colgroup>
+          <tr>
+            <td colspan="7" style="font-size:16px; font-weight:bold; color:#0f172a; padding:8px 0 4px 0;">
+              ${APP_CONFIG.nombreEmpresa} — Fecha: ${state.fecha} — Hora de cierre: ${horaCierre}
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#f1f5f9; border:1px solid #000; text-align:center; font-weight:bold; padding:5px;">Rutas: ${state.rutas.length}</td>
+            <td style="background:#dcfce7; color:#166534; border:1px solid #000; text-align:center; font-weight:bold; padding:5px;">Abordaron: ${totalAbordados}</td>
+            <td style="background:#fef08a; color:#713f12; border:1px solid #000; text-align:center; font-weight:bold; padding:5px;">Extras: ${totalExtras}</td>
+            <td></td>
+            <td style="background:#fecaca; color:#7f1d1d; border:1px solid #000; text-align:center; font-weight:bold; padding:5px;">Cancelados: ${state.cancelaciones.length}</td>
+            <td colspan="2"></td>
+          </tr>
+          <tr><td colspan="7" style="height:14px;"></td></tr>
+          ${filasPares}
+          ${cancelExcelHtml}
+        </table>
+      </body>
+      </html>
+    `;
+
+    const blob = new Blob(["\uFEFF", htmlExcel], { type: "application/vnd.ms-excel;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `Reporte_Rutas_${state.fecha}.csv`;
+    a.download = `Reporte_Rutas_${state.fecha}.xls`;
     a.click();
-    showToast("Excel (.csv) descargado");
+    showToast("Excel (.xls) descargado con formato y colores");
   };
 
   const descargarImagen = async () => {
@@ -757,7 +892,7 @@
       status.textContent = "Enviado a Historico_Reportes";
       showToast("Reporte enviado a Google Sheets");
     } catch (e) {
-      status.textContent = "Error al enviar. Intenta descargar CSV/PNG.";
+      status.textContent = "Error al enviar. Intenta descargar Excel/PNG.";
     }
   };
 
@@ -783,7 +918,6 @@
     updateClock();
     setInterval(updateClock, 1000);
 
-    // Resaltado directo por puntero (PC y móvil) al tocar un pasajero en modo Arrastrar
     document.getElementById("routes-grid").addEventListener("pointerdown", (e) => {
       if (!state.modoDnd) return;
       if (e.target.closest("button")) return;
@@ -877,7 +1011,6 @@
       if (window.lucide) lucide.createIcons();
     });
 
-    // Botón para activar/desactivar Opción 2 (etiquetas y borde de color por zona)
     document.getElementById("btn-toggle-badges").addEventListener("click", () => {
       state.mostrarEtiquetasZona = !state.mostrarEtiquetasZona;
       document
