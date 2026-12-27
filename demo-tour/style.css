@@ -1511,3 +1511,22 @@ body .flatpickr-input:hover, body .tour-picker:hover, body #nombre-cliente:hover
     /* ISOLOGOS LATERALES FLOTANTES ACTIVADOS EN ESCRITORIO */ 
     .decoracion-flotante { display: block !important; z-index: 1 !important; }  
 }
+
+/* ========================================================================== 
+    DESGLOSE 5% COMPROMISO / GARANTÍA MEXCELLENT EN CAJA DE TOTAL
+   ========================================================================== */ 
+.mexcellent-breakdown {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background-color: rgba(255, 255, 255, 0.52);
+    border: 1px dashed rgba(85, 85, 84, 0.35);
+    border-radius: 10px;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--text);
+}
+
+.mexcellent-breakdown strong {
+    font-weight: 800;
+}
