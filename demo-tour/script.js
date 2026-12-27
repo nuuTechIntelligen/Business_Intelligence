@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - 100% Parametrizable desde Google Sheets (Tours, Textos Web y Quiénes Somos en ES/EN/FR)
+ * Versión Estable - Inclusiones separadas + Desglose 5% Mexcellent + Banderas ES/EN/FR
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -25,7 +25,7 @@ let catalogoToursDinamico = {};
 
 const STORAGE_KEY = 'viaha_cotizador_estado_v2';
 
-// CONTENIDO DE RESPALDO DE QUIÉNES SOMOS (Sobrescribible desde Google Sheets 'config_quienes_somos')
+// CONTENIDO DE RESPALDO DE QUIÉNES SOMOS
 let contenidoQuienesSomos = {
     es: {
         titulo: "🌿 Quiénes Somos",
@@ -88,7 +88,7 @@ let contenidoQuienesSomos = {
 
 let posicionCarruselQuienes = 0;
 
-// DICCIONARIO TRILINGÜE DE RESPALDO (Se actualiza dinámicamente con la pestaña 'textos_web' de Sheets)
+// DICCIONARIO TRILINGÜE DE RESPALDO
 const traducciones = { 
     es: { 
         hero_badge: "✨ Sumérgete al Mayab",
@@ -100,9 +100,9 @@ const traducciones = {
         label_nombre: "Nombre",
         ph_nombre: "Escribe tu nombre completo...",
         label_idioma_guia: "🗣️ Idioma del Guía",
-        opt_lang_es: "Español",
-        opt_lang_en: "Inglés",
-        opt_lang_fr: "Francés",
+        opt_lang_es: "🇲🇽 Español",
+        opt_lang_en: "🇬🇧 Inglés",
+        opt_lang_fr: "🇫🇷 Francés",
         opt_lang_other: "Otro idioma...",
         ph_otro_idioma: "Especificar idioma...",
         label_fecha: "Fecha del Recorrido",
@@ -126,11 +126,12 @@ const traducciones = {
         btn_wizard_next: "Siguiente: Ver Resumen y Total ➔",
         btn_wizard_prev: "⬅ Modificar Itinerario",
         titulo_resumen: "📋 Resumen de tu Selección",
-        texto_mexcellent: "<strong>Compromiso Mexcellent:</strong> Al contratar tu experiencia con Vía Há México, un porcentaje de tu pago se destina directamente al desarrollo sustentable de las comunidades mayas y la preservación de su entorno natural.",
+        texto_mexcellent: "<strong>Compromiso Mexcellent:</strong> Al contratar tu experiencia con Vía Há México, el <strong>5% de tu pago</strong> se destina directamente al desarrollo sustentable de las comunidades mayas y la preservación de su entorno natural.",
         link_quienes: "Conoce nuestra historia y equipo ➔",
         label_inversion_pax: "Inversión por persona:",
         tip_ahorro: "💡 Agrega más personas para reducir el costo por viajero",
         total_estimado: "Total Estimado (Servicio Privado):",
+        mexcellent_breakdown_txt: "🌱 De este total, <strong>${monto} MXN (5%)</strong> corresponden a tu <strong>Garantía Mexcellent</strong>.",
         btn_reservar: "Reservar por WhatsApp",
         footer_redes: "⭐ VISITA NUESTRAS REDES SOCIALES",
         comp_titulo_personaliza: "📍 Personaliza tu Ruta (Elige 1)",
@@ -159,7 +160,9 @@ const traducciones = {
         res_incluye_circ: "🟢 Incluye el Circuito",
         res_inc_1: "Transporte privado desde tu hospedaje.",
         res_inc_2: "Guía Federal Certificado.",
-        res_inc_3: "Hielera con agua, estacionamientos y peajes.",
+        res_inc_3: "Hielera con agua.",
+        res_inc_4: "Estacionamientos.",
+        res_inc_5: "Peajes.",
         res_no_incluye: "🔴 No Incluye",
         res_no_inc_1: "Entradas a los sitios arqueológicos o cenotes.",
         res_no_inc_2_single: "Alimentos no especificados.",
@@ -186,10 +189,10 @@ const traducciones = {
         agenda_h2: "Tarde (2:00 PM - 5:00 PM)",
         agenda_h3: "Sabatino (10:00 AM - 1:00 PM)",
         agenda_btn: "Confirmar e ir a WhatsApp ↗",
-        wa_single: "¡Hola! Me interesa reservar un *TOUR PRIVADO DE 1 DÍA* con *VÍA HA' MÉXICO*:\n\n👤 *Nombre:* {nombre}\n🌴 *Destino:* {tour}\n📍 *Ruta seleccionada:* {ruta}\n🗣️ *Idioma del guía:* {idioma}\n📅 *Fecha del recorrido:* {fecha}\n👥 *Grupo:* {adultos} Adultos, {ninos} Niños{ocasion}\n💵 *Inversión por persona:* {pax}\n💰 *Total estimado:* {total}\n\n¿Tienen disponibilidad para esta fecha?",
+        wa_single: "¡Hola! Me interesa reservar un *TOUR PRIVADO DE 1 DÍA* con *VÍA HA' MÉXICO*:\n\n👤 *Nombre:* {nombre}\n🌴 *Destino:* {tour}\n📍 *Ruta seleccionada:* {ruta}\n🗣️ *Idioma del guía:* {idioma}\n📅 *Fecha del recorrido:* {fecha}\n👥 *Grupo:* {adultos} Adultos, {ninos} Niños{ocasion}\n💵 *Inversión por persona:* {pax}\n💰 *Total estimado:* {total}\n🌱 *Garantía Mexcellent (5%):* ${mexcellent} MXN\n\n¿Tienen disponibilidad para esta fecha?",
         wa_circ_intro: "¡Hola! Me interesa cotizar un *CIRCUITO PRIVADO MULTIDÍAS* con *VÍA HA' MÉXICO*:\n\n👤 *Nombre:* {nombre}\n🗣️ *Idioma del guía:* {idioma}\n📅 *Período del circuito:* {fecha}\n👥 *Grupo:* {adultos} Adultos, {ninos} Niños{ocasion}\n\n🗺️ *ITINERARIO PLANIFICADO ({dias} DÍAS):*",
         wa_circ_dia: "\n\n☀️ *DÍA {num}:* {tour}\n   📍 Ruta: {ruta}\n   💲 Subtotal día: ${sub} MXN",
-        wa_circ_fin: "\n\n💵 *Inversión por persona:* {pax}\n💰 *TOTAL ESTIMADO DEL CIRCUITO:* {total}\n\n¿Tienen disponibilidad para coordinar estos días con el equipo?",
+        wa_circ_fin: "\n\n💵 *Inversión por persona:* {pax}\n💰 *TOTAL ESTIMADO DEL CIRCUITO:* {total}\n🌱 *Garantía Mexcellent (5%):* ${mexcellent} MXN\n\n¿Tienen disponibilidad para coordinar estos días con el equipo?",
         wa_agenda: "¡Hola! Soy *{nombre}* y me gustaría coordinar mi llamada de personalización de viaje con *Vía Há México*.\n\n👤 *Nombre:* {nombre}\n📅 *Fecha:* {fecha}\n⏰ *Horario propuesto:* {bloque}\n\n¿Me confirman si Roberto y Romain tienen espacio disponible?"
     }, 
     en: { 
@@ -202,9 +205,9 @@ const traducciones = {
         label_nombre: "Full Name",
         ph_nombre: "Enter your full name...",
         label_idioma_guia: "🗣️ Guide Language",
-        opt_lang_es: "Spanish",
-        opt_lang_en: "English",
-        opt_lang_fr: "French",
+        opt_lang_es: "🇲🇽 Spanish",
+        opt_lang_en: "🇬🇧 English",
+        opt_lang_fr: "🇫🇷 French",
         opt_lang_other: "Other language...",
         ph_otro_idioma: "Specify language...",
         label_fecha: "Tour Date",
@@ -228,11 +231,12 @@ const traducciones = {
         btn_wizard_next: "Next: View Summary & Total ➔",
         btn_wizard_prev: "⬅ Edit Itinerary",
         titulo_resumen: "📋 Selection Summary",
-        texto_mexcellent: "<strong>Mexcellent Commitment:</strong> When booking with Vía Há México, a percentage of your payment goes directly toward the sustainable development of Mayan communities and preserving their natural environment.",
+        texto_mexcellent: "<strong>Mexcellent Commitment:</strong> When booking with Vía Há México, <strong>5% of your payment</strong> goes directly toward the sustainable development of Mayan communities and preserving their natural environment.",
         link_quienes: "Meet our story & team ➔",
         label_inversion_pax: "Investment per person:",
         tip_ahorro: "💡 Add more travelers to lower the cost per person",
         total_estimado: "Estimated Total (Private Service):",
+        mexcellent_breakdown_txt: "🌱 Of this total, <strong>${monto} MXN (5%)</strong> goes to your <strong>Mexcellent Guarantee</strong>.",
         btn_reservar: "Book via WhatsApp",
         footer_redes: "⭐ FOLLOW US ON SOCIAL MEDIA",
         comp_titulo_personaliza: "📍 Customize Your Route (Choose 1)",
@@ -261,7 +265,9 @@ const traducciones = {
         res_incluye_circ: "🟢 Circuit Includes",
         res_inc_1: "Private transportation from your accommodation.",
         res_inc_2: "Certified Federal Guide.",
-        res_inc_3: "Cooler with water, parking fees, and road tolls.",
+        res_inc_3: "Cooler with water.",
+        res_inc_4: "Parking fees.",
+        res_inc_5: "Road tolls.",
         res_no_incluye: "🔴 Not Included",
         res_no_inc_1: "Entrance tickets to archaeological sites or cenotes.",
         res_no_inc_2_single: "Unspecified meals.",
@@ -288,10 +294,10 @@ const traducciones = {
         agenda_h2: "Afternoon (2:00 PM - 5:00 PM)",
         agenda_h3: "Saturday (10:00 AM - 1:00 PM)",
         agenda_btn: "Confirm & go to WhatsApp ↗",
-        wa_single: "Hello! I would like to book a *PRIVATE 1-DAY TOUR* with *VÍA HA' MÉXICO*:\n\n👤 *Name:* {nombre}\n🌴 *Destination:* {tour}\n📍 *Selected route:* {ruta}\n🗣️ *Guide language:* {idioma}\n📅 *Tour date:* {fecha}\n👥 *Group:* {adultos} Adults, {ninos} Children{ocasion}\n💵 *Per person:* {pax}\n💰 *Estimated total:* {total}\n\nDo you have availability for this date?",
+        wa_single: "Hello! I would like to book a *PRIVATE 1-DAY TOUR* with *VÍA HA' MÉXICO*:\n\n👤 *Name:* {nombre}\n🌴 *Destination:* {tour}\n📍 *Selected route:* {ruta}\n🗣️ *Guide language:* {idioma}\n📅 *Tour date:* {fecha}\n👥 *Group:* {adultos} Adults, {ninos} Children{ocasion}\n💵 *Per person:* {pax}\n💰 *Estimated total:* {total}\n🌱 *Mexcellent Guarantee (5%):* ${mexcellent} MXN\n\nDo you have availability for this date?",
         wa_circ_intro: "Hello! I would like to quote a *MULTI-DAY PRIVATE CIRCUIT* with *VÍA HA' MÉXICO*:\n\n👤 *Name:* {nombre}\n🗣️ *Guide language:* {idioma}\n📅 *Circuit period:* {fecha}\n👥 *Group:* {adultos} Adults, {ninos} Children{ocasion}\n\n🗺️ *PLANNED ITINERARY ({dias} DAYS):*",
         wa_circ_dia: "\n\n☀️ *DAY {num}:* {tour}\n   📍 Route: {ruta}\n   💲 Day subtotal: ${sub} MXN",
-        wa_circ_fin: "\n\n💵 *Per person:* {pax}\n💰 *ESTIMATED CIRCUIT TOTAL:* {total}\n\nDo you have availability to coordinate these dates with the team?",
+        wa_circ_fin: "\n\n💵 *Per person:* {pax}\n💰 *ESTIMATED CIRCUIT TOTAL:* {total}\n🌱 *Mexcellent Guarantee (5%):* ${mexcellent} MXN\n\nDo you have availability to coordinate these dates with the team?",
         wa_agenda: "Hello! I'm *{nombre}* and I'd like to schedule a trip-planning call with *Vía Há México*.\n\n👤 *Name:* {nombre}\n📅 *Date:* {fecha}\n⏰ *Preferred time:* {bloque}\n\nCould you confirm if Roberto and Romain are available?"
     },
     fr: { 
@@ -304,9 +310,9 @@ const traducciones = {
         label_nombre: "Nom complet",
         ph_nombre: "Entrez votre nom complet...",
         label_idioma_guia: "🗣️ Langue du Guide",
-        opt_lang_es: "Espagnol",
-        opt_lang_en: "Anglais",
-        opt_lang_fr: "Français",
+        opt_lang_es: "🇲🇽 Espagnol",
+        opt_lang_en: "🇬🇧 Anglais",
+        opt_lang_fr: "🇫🇷 Français",
         opt_lang_other: "Autre langue...",
         ph_otro_idioma: "Précisez la langue...",
         label_fecha: "Date de l'excursion",
@@ -330,11 +336,12 @@ const traducciones = {
         btn_wizard_next: "Suivant : Voir le Résumé et Total ➔",
         btn_wizard_prev: "⬅ Modifier l'Itinéraire",
         titulo_resumen: "📋 Résumé de votre Sélection",
-        texto_mexcellent: "<strong>Engagement Mexcellent :</strong> En réservant avec Vía Há México, un pourcentage de votre paiement est directement reversé au développement durable des communautés mayas et à la préservation de leur environnement.",
+        texto_mexcellent: "<strong>Engagement Mexcellent :</strong> En réservant avec Vía Há México, <strong>5% de votre paiement</strong> est directement reversé au développement durable des communautés mayas et à la préservation de leur environnement.",
         link_quienes: "Découvrir notre histoire et équipe ➔",
         label_inversion_pax: "Tarif par personne :",
         tip_ahorro: "💡 Ajoutez des voyageurs pour réduire le coût par personne",
         total_estimado: "Total Estimé (Service Privé) :",
+        mexcellent_breakdown_txt: "🌱 Sur ce total, <strong>${monto} MXN (5%)</strong> vont à votre <strong>Garantie Mexcellent</strong>.",
         btn_reservar: "Réserver sur WhatsApp",
         footer_redes: "⭐ SUIVEZ-NOUS SUR LES RÉSEAUX SOCIAUX",
         comp_titulo_personaliza: "📍 Personnalisez votre Itinéraire (Choix 1)",
@@ -363,7 +370,9 @@ const traducciones = {
         res_incluye_circ: "🟢 Le Circuit Comprend",
         res_inc_1: "Transport privé depuis votre hébergement.",
         res_inc_2: "Guide Fédéral Certifié.",
-        res_inc_3: "Glacière avec eau, parkings et péages.",
+        res_inc_3: "Glacière avec eau.",
+        res_inc_4: "Parkings.",
+        res_inc_5: "Péages.",
         res_no_incluye: "🔴 Non Inclus",
         res_no_inc_1: "Entrées aux sites archéologiques ou cénotes.",
         res_no_inc_2_single: "Repas non spécifiés.",
@@ -390,10 +399,10 @@ const traducciones = {
         agenda_h2: "Après-midi (14h00 - 17h00)",
         agenda_h3: "Samedi (10h00 - 13h00)",
         agenda_btn: "Confirmer et aller sur WhatsApp ↗",
-        wa_single: "Bonjour ! Je souhaite réserver une *EXCURSION PRIVÉE D'UN JOUR* avec *VÍA HA' MÉXICO* :\n\n👤 *Nom :* {nombre}\n🌴 *Destination :* {tour}\n📍 *Itinéraire choisi :* {ruta}\n🗣️ *Langue du guide :* {idioma}\n📅 *Date de l'excursion :* {fecha}\n👥 *Groupe :* {adultos} Adultes, {ninos} Enfants{ocasion}\n💵 *Tarif par personne :* {pax}\n💰 *Total estimé :* {total}\n\nAvez-vous des disponibilités pour cette date ?",
+        wa_single: "Bonjour ! Je souhaite réserver une *EXCURSION PRIVÉE D'UN JOUR* avec *VÍA HA' MÉXICO* :\n\n👤 *Nom :* {nombre}\n🌴 *Destination :* {tour}\n📍 *Itinéraire choisi :* {ruta}\n🗣️ *Langue du guide :* {idioma}\n📅 *Date de l'excursion :* {fecha}\n👥 *Groupe :* {adultos} Adultes, {ninos} Enfants{ocasion}\n💵 *Tarif par personne :* {pax}\n💰 *Total estimé :* {total}\n🌱 *Garantie Mexcellent (5%) :* ${mexcellent} MXN\n\nAvez-vous des disponibilités pour cette date ?",
         wa_circ_intro: "Bonjour ! Je souhaite un devis pour un *CIRCUIT PRIVÉ MULTI-JOURS* avec *VÍA HA' MÉXICO* :\n\n👤 *Nom :* {nombre}\n🗣️ *Langue du guide :* {idioma}\n📅 *Période du circuit :* {fecha}\n👥 *Groupe :* {adultos} Adultes, {ninos} Enfants{ocasion}\n\n🗺️ *ITINÉRAIRE PRÉVU ({dias} JOURS) :*",
         wa_circ_dia: "\n\n☀️ *JOUR {num} :* {tour}\n   📍 Itinéraire : {ruta}\n   💲 Sous-total jour : ${sub} MXN",
-        wa_circ_fin: "\n\n💵 *Tarif par personne :* {pax}\n💰 *TOTAL ESTIMÉ DU CIRCUIT :* {total}\n\nAvez-vous des disponibilités pour organiser ces journées avec l'équipe ?",
+        wa_circ_fin: "\n\n💵 *Tarif par personne :* {pax}\n💰 *TOTAL ESTIMÉ DU CIRCUIT :* {total}\n🌱 *Garantie Mexcellent (5%) :* ${mexcellent} MXN\n\nAvez-vous des disponibilités pour organiser ces journées avec l'équipe ?",
         wa_agenda: "Bonjour ! Je suis *{nombre}* et j'aimerais planifier un appel de personnalisation de voyage avec *Vía Há México*.\n\n👤 *Nom :* {nombre}\n📅 *Date :* {fecha}\n⏰ *Créneau souhaité :* {bloque}\n\nPouvez-vous me confirmer si Roberto et Romain sont disponibles ?"
     }
 };
@@ -442,7 +451,7 @@ const safeGtag = (eventName, params) => {
 };
 
 /* ==========================================================================
-   MODAL QUIÉNES SOMOS (VIDEO O GALERÍA + HISTORIA EN 3 IDIOMAS)
+   MODAL QUIÉNES SOMOS
    ========================================================================== */
 function abrirQuienesSomos(origen = 'barra_superior') {
     const modal = document.getElementById('modal-quienes-somos');
@@ -526,7 +535,7 @@ function moverCarruselQuienes(direccion) {
 }
 
 /* ==========================================================================
-   PERSISTENCIA DE ESTADO EN LOCALSTORAGE (AL RECARGAR LA PÁGINA)
+   PERSISTENCIA DE ESTADO EN LOCALSTORAGE
    ========================================================================== */
 function guardarEstadoEnNavegador() {
     if (restaurandoEstado) return;
@@ -573,7 +582,7 @@ function cargarEstadoDesdeNavegador() {
 }
 
 /* ==========================================================================
-   SISTEMA DE AVISOS PERSONALIZADOS (REEMPLAZA ALERT() NATIVO)
+   SISTEMA DE AVISOS PERSONALIZADOS
    ========================================================================== */
 function mostrarAlertaViaHa(mensaje, titulo = "Un momento", icono = "✨", idElementoEnfocar = null) {
     const modal = document.getElementById('modal-alerta-viaha');
@@ -610,7 +619,7 @@ function cerrarAlertaViaHa() {
 }
 
 /* ==========================================================================
-   LÓGICA DE OCASIÓN ESPECIAL HÍBRIDA (CHECKBOX + SELECT PC / CHIPS MÓVIL)
+   LÓGICA DE OCASIÓN ESPECIAL
    ========================================================================== */
 function toggleOcasionEspecial() {
     const check = document.getElementById('check-ocasion-especial');
@@ -706,7 +715,6 @@ function obtenerFechaFormateadaResumen() {
     return formatearParte(fechaSeleccionada);
 }
 
-// Captura de estado actual completo para Looker Studio y WhatsApp
 function obtenerEstadoActualConfiguracion() {
     let tourSel = "";
     let rutaSel = "";
@@ -734,7 +742,7 @@ function obtenerEstadoActualConfiguracion() {
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyNXsaEpkhCQbpALI6MGvwRxRKb7UjgHjo5IGMtVCgqfdGzGG1OyBM3_h58kNN0G1up/exec';
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 const API_QUIENES = `${APPS_SCRIPT_URL}?sheet=config_quienes_somos`;
@@ -906,7 +914,6 @@ async function cargarTextosWebDinamicos() {
             if (fila.fr && fila.fr.trim() !== "") traducciones.fr[clave] = fila.fr.trim();
         });
     } catch (e) {
-        // Si la pestaña textos_web aún no existe en Sheets, conserva el diccionario integrado
     }
 }
 
@@ -936,7 +943,6 @@ async function cargarConfigQuienesSomos() {
                 contenidoQuienesSomos[lang].parrafo2 = cfg[`parrafo2_${lang}`].trim();
             }
 
-            // Actualizar los 3 pilares si vienen configurados en Sheets
             [0, 1, 2].forEach(idx => {
                 const n = idx + 1;
                 if (cfg[`pilar${n}_icono`] && cfg[`pilar${n}_icono`].trim()) {
@@ -951,7 +957,6 @@ async function cargarConfigQuienesSomos() {
             });
         });
     } catch (e) {
-        // Si la pestaña aún no existe en Sheets, usa el contenido predeterminado sin errores
     }
 }
 
@@ -1622,6 +1627,8 @@ function calcular() {
                           <li>${t('res_inc_1')}</li>
                           <li>${t('res_inc_2')}</li>
                           <li>${t('res_inc_3')}</li>
+                          <li>${t('res_inc_4')}</li>
+                          <li>${t('res_inc_5')}</li>
                       </ul>
                   </div>
                   <div class="resumen-inc-bloque">
@@ -1678,6 +1685,8 @@ function calcular() {
                           <li>${t('res_inc_1')}</li>
                           <li>${t('res_inc_2')}</li>
                           <li>${t('res_inc_3')}</li>
+                          <li>${t('res_inc_4')}</li>
+                          <li>${t('res_inc_5')}</li>
                       </ul>
                   </div>
                   <div class="resumen-inc-bloque">
@@ -1697,6 +1706,18 @@ function calcular() {
 
       const txtDisplay = document.getElementById('total-display');
       if (txtDisplay) txtDisplay.innerText = `$${granTotalCalculado.toLocaleString()} MXN`;  
+
+      // Desglose del 5% Garantía / Compromiso Mexcellent
+      const elMexcellent = document.getElementById('desglose-mexcellent');
+      if (elMexcellent) {
+          if (granTotalCalculado > 0) {
+              const aporteMexcellent = Math.round(granTotalCalculado * 0.05);
+              elMexcellent.innerHTML = t('mexcellent_breakdown_txt').replace('{monto}', aporteMexcellent.toLocaleString());
+              elMexcellent.style.display = 'block';
+          } else {
+              elMexcellent.style.display = 'none';
+          }
+      }
 
       const precioPorPersonaReal = Math.round(granTotalCalculado / totalPasajeros);
       const precioPorPersonaBase = Math.round(granTotalSinDescuento / totalPasajeros);
@@ -1881,6 +1902,8 @@ function enviarWhatsApp() {
       }  
 
       const total = document.getElementById('total-display').innerText;  
+      const totalNumerico = parseFloat(total.replace(/[^0-9.-]+/g,"")) || 0;
+      const aporteMexcellent = Math.round(totalNumerico * 0.05).toLocaleString();
       const precioUnitario = document.getElementById('precio-por-persona').innerText;
       const idiomaTexto = obtenerIdiomaGuiaTexto();
       const fechaLegible = obtenerFechaFormateadaResumen();
@@ -1901,7 +1924,8 @@ function enviarWhatsApp() {
               .replace('{ninos}', ninos)
               .replace('{ocasion}', lineaOcasionWa)
               .replace('{pax}', precioUnitario)
-              .replace('{total}', total);
+              .replace('{total}', total)
+              .replace('{mexcellent}', aporteMexcellent);
       } else {
           mensaje = t('wa_circ_intro')
               .replace('{nombre}', nombre)
@@ -1929,7 +1953,8 @@ function enviarWhatsApp() {
 
           mensaje += t('wa_circ_fin')
               .replace('{pax}', precioUnitario)
-              .replace('{total}', total);
+              .replace('{total}', total)
+              .replace('{mexcellent}', aporteMexcellent);
       }
        
       safeGtag('conversion_reserva_click', {  
@@ -1937,7 +1962,7 @@ function enviarWhatsApp() {
           'route_complement': estadoAnaliticoFinal.ruta,
           'tour_language_required': idiomaTexto,
           'special_occasion': ocasionTexto || "Ninguna",
-          'total_value_numeric': parseFloat(total.replace(/[^0-9.-]+/g,"")) || 0,
+          'total_value_numeric': totalNumerico,
           'adults_count': adultos,
           'children_count': ninos,
           'selected_modalidad': modalidadActiva,
