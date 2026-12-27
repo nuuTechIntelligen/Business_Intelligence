@@ -22,7 +22,7 @@
 
      <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Text:wght@600;800&family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet"> 
      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"> 
-     <link rel="stylesheet" href="style.css?v=16"> 
+     <link rel="stylesheet" href="style.css?v=18"> 
 
      <!-- Google tag (gtag.js) -->
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-4GE4DJN4KE"></script>
@@ -40,9 +40,9 @@
          <!-- SELECTOR DE IDIOMA FLOTANTE EN HERO (SOLO CELULAR - ESQUINA DERECHA) -->
          <div class="hero-lang-mobile-wrapper">
              <select id="lang-switch-mobile" aria-label="Idioma" onchange="cambiarIdioma(this.value)">
-                 <option value="es">🌐 Español</option>
-                 <option value="en">🌐 English</option>
-                 <option value="fr">🌐 Français</option>
+                 <option value="es">🇲🇽 Español</option>
+                 <option value="en">🇬🇧 English</option>
+                 <option value="fr">🇫🇷 Français</option>
              </select>
          </div>
 
@@ -88,9 +88,9 @@
                  📞 Agendar Llamada
              </button>
              <select id="lang-switch" class="lang-select-pc-only" onchange="cambiarIdioma(this.value)"> 
-                 <option value="es">Español</option> 
-                 <option value="en">English</option> 
-                 <option value="fr">Français</option> 
+                 <option value="es">🇲🇽 Español</option> 
+                 <option value="en">🇬🇧 English</option> 
+                 <option value="fr">🇫🇷 Français</option> 
              </select> 
          </div>
 
@@ -161,9 +161,9 @@
                      <div class="form-group">
                          <label class="input-label" data-i18n="label_idioma_guia">🗣️ Idioma del Guía</label>
                          <select id="select-idioma-global" class="tour-picker" onchange="toggleOtroIdioma(this.value)">
-                             <option value="Español" selected data-i18n="opt_lang_es">Español</option>
-                             <option value="Inglés" data-i18n="opt_lang_en">Inglés</option>
-                             <option value="Francés" data-i18n="opt_lang_fr">Francés</option>
+                             <option value="Español" selected data-i18n="opt_lang_es">🇲🇽 Español</option>
+                             <option value="Inglés" data-i18n="opt_lang_en">🇬🇧 Inglés</option>
+                             <option value="Francés" data-i18n="opt_lang_fr">🇫🇷 Francés</option>
                              <option value="Otro" data-i18n="opt_lang_other">Otro idioma...</option>
                          </select>
                          <div id="wrapper-otro-idioma-global" style="display:none; margin-top: 8px;">
@@ -260,7 +260,7 @@
                  <div class="sello-sustentable-box">
                      <div class="sello-icon">🌱</div>
                      <div class="sello-text">
-                         <span data-i18n="texto_mexcellent"><strong>Compromiso Mexcellent:</strong> Al contratar tu experiencia con Vía Há México, un porcentaje de tu pago se destina directamente al desarrollo sustentable de las comunidades mayas y la preservación de su entorno natural.</span>
+                         <span data-i18n="texto_mexcellent"><strong>Compromiso Mexcellent:</strong> Al contratar tu experiencia con Vía Há México, el <strong>5% de tu pago</strong> se destina directamente al desarrollo sustentable de las comunidades mayas y la preservación de su entorno natural.</span>
                          <div style="margin-top: 6px;">
                              <button type="button" class="btn-link-quienes" onclick="abrirQuienesSomos('compromiso_mexcellent')" data-i18n="link_quienes">
                                  Conoce nuestra historia y equipo ➔
@@ -288,6 +288,9 @@
                      <div class="total-price" id="total-display">
                          <span class="skeleton-box skeleton-total-inline"></span>
                      </div> 
+
+                     <!-- DESGLOSE DEL 5% COMPROMISO MEXCELLENT -->
+                     <div id="desglose-mexcellent" class="mexcellent-breakdown" style="display:none;"></div>
                  </div> 
 
                  <a href="javascript:void(0)" id="wa-link" onclick="enviarWhatsApp()" class="btn-whatsapp" data-i18n="btn_reservar"> 
@@ -347,6 +350,6 @@
      <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script> 
      <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/fr.js"></script> 
-     <script src="script.js?v=17"></script> 
+     <script src="script.js?v=18"></script> 
 </body> 
 </html>
