@@ -742,7 +742,7 @@ function obtenerEstadoActualConfiguracion() {
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyYP_bo7mW8IhAS5fgojXWO7WSSGDQ9JmKKD2AddDI8km1qb7CgXjM7LYD5Z1uSiWlo/exec';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 const API_QUIENES = `${APPS_SCRIPT_URL}?sheet=config_quienes_somos`;
