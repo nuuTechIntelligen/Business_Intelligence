@@ -4,7 +4,7 @@
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
-let adultos = 2;                
+let adultos = 3;                
 let ninos = 0; 
 let fp = null;                  
 let fechaSeleccionada = ""; 
