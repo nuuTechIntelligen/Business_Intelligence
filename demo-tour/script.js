@@ -1,6 +1,6 @@
 /**
  * VÍA HA' MÉXICO - MOTOR DE RESERVAS ONLINE
- * Versión Estable - Inclusiones separadas + Desglose 5% Mexcellent + Banderas ES/EN/FR
+ * Versión Estable - Adultos iniciales: 3 (mínimo 2) + Emojis en WhatsApp (api.whatsapp.com UTF-8) + Multi-Idioma ES/EN/FR
  */
 
 // VARIABLES DE ESTADO LOCAL GLOBAL ELEVADAS
@@ -742,7 +742,7 @@ function obtenerEstadoActualConfiguracion() {
 }
 
 // ENDPOINTS DE LA API (Google Apps Script)
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyYP_bo7mW8IhAS5fgojXWO7WSSGDQ9JmKKD2AddDI8km1qb7CgXjM7LYD5Z1uSiWlo/exec';
+const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT_TERMINADA_EN_EXEC';
 const API_BLOQUEOS = `${APPS_SCRIPT_URL}?sheet=bloqueos`; 
 const API_CATALOGO = `${APPS_SCRIPT_URL}?sheet=catalogo_tours`; 
 const API_QUIENES = `${APPS_SCRIPT_URL}?sheet=config_quienes_somos`;
@@ -1969,7 +1969,7 @@ function enviarWhatsApp() {
           'ui_language': idiomaActual
       });  
 
-      window.open(`https://wa.me/529618150804?text=${encodeURIComponent(mensaje)}`, '_blank');  
+      window.open(`https://api.whatsapp.com/send?phone=529618150804&text=${encodeURIComponent(mensaje)}`, '_blank');  
 }  
 
 function dispararAgendado() { 
@@ -2043,7 +2043,7 @@ function ejecutarOpcionC_HorariosFijos() {
                      .replace(/\{nombre\}/g, nombreContacto)
                      .replace('{fecha}', dateStr)
                      .replace('{bloque}', bloques);
-                 window.open(`https://wa.me/529618150804?text=${encodeURIComponent(txt)}`, '_blank');
+                 window.open(`https://api.whatsapp.com/send?phone=529618150804&text=${encodeURIComponent(txt)}`, '_blank');
              };
          }
      });
